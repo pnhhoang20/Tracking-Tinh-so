@@ -233,7 +233,10 @@ main{padding:10px;overflow-x:auto}
   }
   function parseSheet(page) {  // HTML htmlview 1 tab -> {css, cols, rows} cắt cột A–M, đến dòng sau "Tổng"
     var css = [], re = /\.ritz \.waffle \.(s\d+)\{([^}]*)\}/g, m;
-    while ((m = re.exec(page))) css.push('.sx .' + m[1] + '{' + m[2].replace(/font-family:[^;]*;/g, '') + '}');
+    // Nét kẻ nhân --bz (= 1 / mức thu nhỏ, đặt trong fit): thu bảng 37% trên điện thoại thì nét 1px còn ~0,4px
+    // và Safari iPhone bỏ hẳn không vẽ -> mất kẻ ô. Nhân lại để sau khi thu vẫn đủ 1px.
+    while ((m = re.exec(page))) css.push('.sx .' + m[1] + '{' + m[2].replace(/font-family:[^;]*;/g, '')
+      .replace(/(\d+)px (solid|dotted|dashed|double)/gi, 'calc($1px * var(--bz, 1)) $2') + '}');
     var doc = new DOMParser().parseFromString(page, 'text/html');
     var table = doc.querySelector('table.waffle');
     if (!table) throw new Error('Không thấy bảng');
@@ -335,10 +338,11 @@ main{padding:10px;overflow-x:auto}
   var big = localStorage.getItem('sx-big') === '1';
   function fit() {
     var t = $('sx').querySelector('table'); if (!t) return;
-    $('sx').style.zoom = 1;
+    $('sx').style.zoom = 1; $('sx').style.setProperty('--bz', 1);
     var room = $('sx').parentNode.clientWidth - 20, w = t.offsetWidth;
     var z = big || w <= room ? 1 : Math.max(0.3, room / w);
     $('sx').style.zoom = z;
+    $('sx').style.setProperty('--bz', z < 1 ? (1 / z).toFixed(3) : 1);
     $('zoom').textContent = big ? '↔' : '🔍';
     $('zoom').title = big ? 'Thu bảng vừa màn hình' : 'Phóng to chữ (kéo ngang để xem)';
     $('zoom').hidden = w <= room && !big;

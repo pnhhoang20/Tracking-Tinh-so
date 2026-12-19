@@ -23,5 +23,7 @@ Người dùng giao tiếp tiếng Việt; chú thích trong mã viết tiếng 
   `cache[gid]` giữ bảng đã đọc (hiện tức thì, vẫn đọc lại nền); `prefetch` tải sẵn ngày trước/sau; `inflight` gộp yêu cầu trùng;
   `reqId` bỏ kết quả lượt cũ (bấm ngày khác lúc đang tải / đang tự cập nhật). localStorage: `sx-tabs` (danh sách ngày),
   `sx-last` (bảng đang xem) -> mở lại trang hiện bảng ~0,1 giây. `cur` = ngày đang chọn, `shown` = ngày đang vẽ.
+- Kẻ ô trên iPhone (19/12): bảng thu ~35% bằng CSS `zoom` -> nét 1px còn ~0,4px, Safari bỏ không vẽ (Chromium vẫn vẽ nên
+  Playwright không thấy lỗi). `parseSheet` đổi `Npx solid` thành `calc(Npx * var(--bz, 1))`, `fit` đặt `--bz = 1 / zoom`.
 - Cột M nới 120px (chữ "T" / "Lệch" trên Google tràn sang cột N trống).
 - Kiểm tra giao diện: Playwright (chromium có sẵn), `devices['iPhone 13']`.
