@@ -11,10 +11,27 @@ header{position:sticky;top:0;z-index:5;background:#0b5d3b;color:#fff;padding:8px
   gap:8px;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,.2)}
 header h1{font-size:18px;margin:0 8px 0 0;white-space:nowrap}
 .nav{display:flex;gap:6px;align-items:center}
-button,select{font:inherit;font-size:17px;border-radius:8px;border:1px solid #0b5d3b;min-height:44px;touch-action:manipulation}
+button{font:inherit;font-size:17px;border-radius:8px;border:1px solid #0b5d3b;min-height:44px;touch-action:manipulation}
 button{background:#fff;color:#0b5d3b;font-weight:bold;padding:0 14px;cursor:pointer;white-space:nowrap}
 button:disabled{opacity:.4;cursor:default}
-select{padding:0 8px;background:#fff;color:#111;font-weight:bold}
+#date-btn{color:#111;min-width:190px}
+#date-btn::after{content:' ▾';color:#0b5d3b}
+.pick{position:relative;display:flex}
+#cal{position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);z-index:20;width:320px;max-width:calc(100vw - 12px);
+  background:#fff;color:#111;border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.3);padding:10px}
+#cal[hidden]{display:none}
+.cal-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.cal-h b{font-size:18px}
+.cal-h button{min-height:42px;min-width:46px;font-size:22px;padding:0}
+.cal-g{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center}
+.cal-g .w{font-size:13px;font-weight:bold;color:#666;padding:4px 0}
+.cal-g .w.cn{color:#c00}
+.cal-g button{min-height:40px;padding:0;font-size:17px;border:1px solid #cfe3d8;color:#111;font-weight:normal}
+.cal-g button:disabled{border-color:transparent;color:#bbb;opacity:1}
+.cal-g button.is-today{border:2px solid #0b5d3b;font-weight:bold}
+.cal-g button.sel{background:#0b5d3b;color:#fff;font-weight:bold}
+.cal-f{display:flex;justify-content:space-between;margin-top:8px;font-size:13px;color:#555;align-items:center}
+.cal-f button{min-height:38px;font-size:15px}
 .st{font-size:14px;white-space:nowrap;opacity:.95}
 .st .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#7CFC9A;margin-right:5px;animation:nh 1.6s infinite}
 .st.err .dot{background:#ffb4a8;animation:none}
@@ -29,8 +46,8 @@ main{padding:10px;overflow-x:auto}
 @media (prefers-reduced-motion:reduce){.st .dot,.sx td.moi{animation:none}}
 #zoom{font-size:18px;padding:0 10px}
 @media (max-width:600px){header{padding:6px;gap:6px}header h1{font-size:16px;margin:0}
-  .nav{width:100%}select{flex:1 1 auto;min-width:0}
-  button,select{font-size:16px;min-height:42px}button{padding:0 9px}.st{font-size:13px;width:100%;text-align:center}}
+  .nav{width:100%}.pick{flex:1 1 auto;min-width:0;position:static}#date-btn{flex:1;min-width:0}
+  button{font-size:16px;min-height:42px}button{padding:0 9px}.st{font-size:13px;width:100%;text-align:center}}
 @media print{header{display:none}body{background:#fff}main{padding:0}.wrap{box-shadow:none}}
 </style>
 <style id="sheet-css"></style>
@@ -39,7 +56,8 @@ main{padding:10px;overflow-x:auto}
   <h1>📗 Sổ xanh</h1>
   <div class="nav">
     <button id="prev" title="Ngày trước">‹</button>
-    <select id="ngay" aria-label="Chọn ngày"></select>
+    <div class="pick"><button id="date-btn" aria-haspopup="dialog" aria-expanded="false">Đang tải…</button>
+      <div id="cal" role="dialog" aria-label="Chọn ngày" hidden></div></div>
     <button id="next" title="Ngày sau">›</button>
     <button id="homnay">Hôm nay</button>
     <button id="zoom" title="Đổi cỡ bảng">🔍</button>
@@ -90,18 +108,56 @@ main{padding:10px;overflow-x:auto}
     if (!d.rows.length) $('msg').textContent = d.loi || 'Tab ngày này chưa có số liệu.';
   }
 
+  var dates = [], has = {}, calMonth = null;  // calMonth = 'YYYY-MM' đang xem trên lịch
   function fillDates(d) {
-    var sel = $('ngay');
-    if (sel.options.length !== d.dates.length) {
-      sel.innerHTML = d.dates.slice().reverse().map(function (iso) {
-        return '<option value="' + iso + '">' + shortLabel(iso) + '</option>'; }).join('');
-    }
-    sel.value = d.ngay;
-    var i = d.dates.indexOf(d.ngay);
-    $('prev').disabled = i <= 0; $('next').disabled = i >= d.dates.length - 1;
-    $('prev').title = i > 0 ? 'Ngày trước: ' + label(d.dates[i - 1]) : '';
-    $('next').title = i < d.dates.length - 1 ? 'Ngày sau: ' + label(d.dates[i + 1]) : '';
+    dates = d.dates; has = {};
+    dates.forEach(function (x) { has[x] = 1; });
+    $('date-btn').textContent = shortLabel(d.ngay);
+    var i = dates.indexOf(d.ngay);
+    $('prev').disabled = i <= 0; $('next').disabled = i >= dates.length - 1;
+    $('prev').title = i > 0 ? 'Ngày trước: ' + label(dates[i - 1]) : '';
+    $('next').title = i < dates.length - 1 ? 'Ngày sau: ' + label(dates[i + 1]) : '';
+    if (!$('cal').hidden) renderCal();
   }
+  function pad(n) { return ('0' + n).slice(-2); }
+  function renderCal() {
+    // Lịch tự vẽ (không dùng <select> / <input type=date>: Safari iPhone hiện danh sách dài, khó chọn).
+    // Chỉ bấm được ngày có tab trong sổ; ngày khác mờ.
+    var y = +calMonth.slice(0, 4), m = +calMonth.slice(5, 7);
+    var first = new Date(Date.UTC(y, m - 1, 1)), days = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    var lead = (first.getUTCDay() + 6) % 7;  // tuần bắt đầu Thứ Hai
+    var today = vnToday(), minM = dates[0].slice(0, 7), maxM = dates[dates.length - 1].slice(0, 7);
+    var h = '<div class="cal-h"><button type="button" data-m="-1"' + (calMonth <= minM ? ' disabled' : '') + ' aria-label="Tháng trước">‹</button>' +
+            '<b>Tháng ' + m + ' / ' + y + '</b>' +
+            '<button type="button" data-m="1"' + (calMonth >= maxM ? ' disabled' : '') + ' aria-label="Tháng sau">›</button></div><div class="cal-g">';
+    ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'].forEach(function (w) { h += '<div class="w' + (w === 'CN' ? ' cn' : '') + '">' + w + '</div>'; });
+    for (var k = 0; k < lead; k++) h += '<span></span>';
+    for (var dd = 1; dd <= days; dd++) {
+      var iso = y + '-' + pad(m) + '-' + pad(dd), cls = (iso === today ? 'is-today ' : '') + (iso === cur ? 'sel' : '');
+      h += '<button type="button" data-d="' + iso + '" class="' + cls + '"' + (has[iso] ? '' : ' disabled') +
+           ' aria-label="' + label(iso) + '">' + dd + '</button>';
+    }
+    h += '</div><div class="cal-f"><span>Ô viền xanh: hôm nay</span><button type="button" data-today="1">Hôm nay</button></div>';
+    $('cal').innerHTML = h;
+  }
+  function openCal(open) {
+    if (open && !dates.length) return;
+    $('cal').hidden = !open; $('date-btn').setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (open) { calMonth = (cur || vnToday()).slice(0, 7); renderCal(); }
+  }
+  $('date-btn').onclick = function (e) { e.stopPropagation(); openCal($('cal').hidden); };
+  $('cal').onclick = function (e) {
+    e.stopPropagation();  // nút bị vẽ lại -> tách khỏi DOM -> không được coi là bấm ra ngoài
+    var t = e.target.closest('button'); if (!t || t.disabled) return;
+    if (t.dataset.m) {
+      var y = +calMonth.slice(0, 4), m = +calMonth.slice(5, 7) + +t.dataset.m;
+      if (m < 1) { m = 12; y--; } if (m > 12) { m = 1; y++; }
+      calMonth = y + '-' + pad(m); renderCal();
+    } else if (t.dataset.d) { openCal(false); load(t.dataset.d); }
+    else if (t.dataset.today) { openCal(false); load(null); }
+  };
+  document.addEventListener('click', function () { if (!$('cal').hidden) openCal(false); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') openCal(false); });
 
   function vnToday() {  // ngày hôm nay theo giờ Việt Nam, không theo đồng hồ máy khách
     var d = new Date(Date.now() + 7 * 3600000);
@@ -225,9 +281,8 @@ main{padding:10px;overflow-x:auto}
   }
   $('zoom').onclick = function () { big = !big; localStorage.setItem('sx-big', big ? '1' : '0'); fit(); };
   window.addEventListener('resize', fit);
-  $('ngay').onchange = function () { load(this.value); };
-  $('prev').onclick = function () { var s = $('ngay'); if (s.selectedIndex < s.options.length - 1) load(s.options[s.selectedIndex + 1].value); };
-  $('next').onclick = function () { var s = $('ngay'); if (s.selectedIndex > 0) load(s.options[s.selectedIndex - 1].value); };
+  $('prev').onclick = function () { var i = dates.indexOf(cur); if (i > 0) load(dates[i - 1]); };
+  $('next').onclick = function () { var i = dates.indexOf(cur); if (i >= 0 && i < dates.length - 1) load(dates[i + 1]); };
   $('homnay').onclick = function () { load(null); };
   document.addEventListener('visibilitychange', function () {
     clearTimeout(timer); if (!document.hidden) load(cur, true);

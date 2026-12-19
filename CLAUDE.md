@@ -15,6 +15,9 @@ Người dùng giao tiếp tiếng Việt; chú thích trong mã viết tiếng 
 - Tên tab: `15/12/2026`, `05/12/2026`, `9/12/2026` đều nhận (`parseName`); tab T2…CN, "Variable" bị bỏ qua.
   Có tab ngày tương lai (sổ tạo trước). Mặc định mở tab hôm nay (giờ VN, `vnToday`), chưa có → tab gần nhất trước đó.
 - Trang: đọc lại tab đang xem 15 giây/lần (tab ẩn thì dừng), chỉ vẽ lại khi `sig` đổi, ô đổi chữ viền cam 4 giây; điện thoại dùng CSS `zoom`
-  thu bảng vừa màn hình (nút 🔍, nhớ trong localStorage). Ô chọn ngày nhãn ngắn "T3, 15/12/2026" (vừa iPhone).
+  thu bảng vừa màn hình (nút 🔍, nhớ trong localStorage). Chọn ngày: **lịch tự vẽ** (`#date-btn` + `#cal`, `renderCal`) thay `<select>` (người dùng muốn giao diện lịch, 19/12):
+  tuần bắt đầu T2, chỉ bấm được ngày có tab, ô hôm nay viền xanh, ngày đang xem nền xanh; nút tháng khóa ngoài khoảng có tab.
+  Nút trong lịch phải `stopPropagation` (bị vẽ lại -> tách khỏi DOM -> bị coi là bấm ra ngoài, lịch đóng). Điện thoại: `.pick`
+  static để lịch canh giữa theo header. Nhãn nút ngắn "T3, 15/12/2026" (vừa iPhone).
 - Cột M nới 120px (chữ "T" / "Lệch" trên Google tràn sang cột N trống).
 - Kiểm tra giao diện: Playwright (chromium có sẵn), `devices['iPhone 13']`.
