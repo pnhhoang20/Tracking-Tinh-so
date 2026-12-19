@@ -1,0 +1,4 @@
+cau-hinh.txt
+__pycache__/
+*.log
+.venv/

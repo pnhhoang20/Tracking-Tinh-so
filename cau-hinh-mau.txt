@@ -1,0 +1,16 @@
+# Cấu hình website Sổ xanh. Chép file này thành cau-hinh.txt (cùng thư mục server.py, không đưa lên git).
+# Sửa xong thì tắt rồi chạy lại server.py. Dòng bắt đầu bằng # là chú thích.
+
+# Mã xem từ ngoài: https://ten-mien/?key=<mã>. Để trống = chỉ xem được ngay trên máy chủ.
+# Tự đặt chuỗi dài khó đoán (chữ thường + số), giữ kín, chỉ gửi cho người được xem.
+SO_XANH_KEY=
+
+# Mã Google Sheet (phần giữa /d/ và /edit trong link). Trống = sổ "SỔ XANH LỚN" của đại lý.
+SO_XANH_SHEET=
+
+# Cổng máy chủ
+PORT=5600
+
+# 127.0.0.1 = chỉ nhận kết nối từ chính máy này (cloudflared) – nên giữ.
+# 0.0.0.0 = cả mạng nhà vào thẳng được (vd http://192.168.x.x:5600 từ điện thoại trong nhà)
+LISTEN=127.0.0.1
