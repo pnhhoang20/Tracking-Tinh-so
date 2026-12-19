@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Sổ xanh – Vé nhận theo ngày</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%93%97%3C/text%3E%3C/svg%3E">
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,Helvetica,sans-serif;background:#eef1f4;color:#111}
+header{position:sticky;top:0;z-index:5;background:#0b5d3b;color:#fff;padding:8px 10px;display:flex;flex-wrap:wrap;
+  gap:8px;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,.2)}
+header h1{font-size:18px;margin:0 8px 0 0;white-space:nowrap}
+.nav{display:flex;gap:6px;align-items:center}
+button,select{font:inherit;font-size:17px;border-radius:8px;border:1px solid #0b5d3b;min-height:44px;touch-action:manipulation}
+button{background:#fff;color:#0b5d3b;font-weight:bold;padding:0 14px;cursor:pointer;white-space:nowrap}
+button:disabled{opacity:.4;cursor:default}
+select{padding:0 8px;background:#fff;color:#111;font-weight:bold}
+.st{font-size:14px;white-space:nowrap;opacity:.95}
+.st .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#7CFC9A;margin-right:5px;animation:nh 1.6s infinite}
+.st.err .dot{background:#ffb4a8;animation:none}
+@keyframes nh{50%{opacity:.25}}
+main{padding:10px;overflow-x:auto}
+.wrap{width:max-content;margin:0 auto;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.15)}
+.msg{text-align:center;padding:40px 10px;font-size:18px;color:#555}
+.sx table{border-collapse:collapse;table-layout:fixed}
+.sx td{overflow:hidden;vertical-align:bottom;font-size:13px;line-height:1.25;height:24px}
+.sx td.moi{animation:moi 4s ease-out}
+@keyframes moi{0%,40%{box-shadow:inset 0 0 0 3px #ff9800;background-color:#fff3c4}}
+@media (prefers-reduced-motion:reduce){.st .dot,.sx td.moi{animation:none}}
+#zoom{font-size:18px;padding:0 10px}
+@media (max-width:600px){header{padding:6px;gap:6px}header h1{font-size:16px;margin:0}
+  .nav{width:100%}select{flex:1 1 auto;min-width:0}
+  button,select{font-size:16px;min-height:42px}button{padding:0 9px}.st{font-size:13px;width:100%;text-align:center}}
+@media print{header{display:none}body{background:#fff}main{padding:0}.wrap{box-shadow:none}}
+</style>
+<style id="sheet-css"></style>
+</head><body>
+<header>
+  <h1>📗 Sổ xanh</h1>
+  <div class="nav">
+    <button id="prev" title="Ngày trước">‹</button>
+    <select id="ngay" aria-label="Chọn ngày"></select>
+    <button id="next" title="Ngày sau">›</button>
+    <button id="homnay">Hôm nay</button>
+    <button id="zoom" title="Đổi cỡ bảng">🔍</button>
+  </div>
+  <div class="st" id="st"><span class="dot"></span><span id="st-t">Đang tải…</span></div>
+</header>
+<main><div class="msg" id="msg">Đang tải sổ…</div><div class="wrap sx" id="sx" hidden></div></main>
+<script>
+(function () {
+  // Đọc thẳng Google Sheet từ trình duyệt (Google cho phép CORS với bản htmlview công khai) -> chạy được trên
+  // GitHub Pages, không cần máy chủ. Sheet phải chia sẻ "Bất kỳ ai có đường liên kết – Người xem".
+  var SHEET = '19cC39PYQsuVAe0XcCG_kTBjriXqBBTJzYtRuf2siJV8';
+  var BASE = 'https://docs.google.com/spreadsheets/d/' + SHEET;
+  var MAX_COLS = 13;             // cột A–M (STT … GHI CHÚ + cột ghi "T" / "Lệch")
+  var POLL = 15000, LIST_TTL = 300000;
+  var timer = null, cur = null, sig = null, lastCells = null, loading = false;
+  var tabs = null, tabsAt = 0;   // {"2026-12-15": gid}
+  var $ = function (id) { return document.getElementById(id); };
+  var THU = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
+  function dmy(iso) { var p = iso.split('-'); return p[2] + '-' + p[1] + '-' + p[0]; }
+  function label(iso) { var p = iso.split('-'), d = new Date(+p[0], p[1] - 1, +p[2]);
+    return THU[d.getDay()] + ' ' + p[2] + '/' + p[1] + '/' + p[0]; }
+  function shortLabel(iso) { var p = iso.split('-'), d = new Date(+p[0], p[1] - 1, +p[2]), w = d.getDay();
+    return (w ? 'T' + (w + 1) : 'CN') + ', ' + p[2] + '/' + p[1] + '/' + p[0]; }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+
+  function render(d) {
+    $('sheet-css').textContent = d.css || '';
+    var h = '<table><colgroup>';
+    (d.cols || []).forEach(function (w) { h += '<col style="width:' + w + 'px">'; });
+    h += '</colgroup><tbody>';
+    var cells = [];
+    d.rows.forEach(function (row, r) {
+      h += '<tr>';
+      row.forEach(function (x) {
+        var key = r + ':' + x.c, changed = lastCells && lastCells[key] !== undefined && lastCells[key] !== x.t
+          || lastCells && lastCells[key] === undefined && x.t;
+        cells[key] = x.t;
+        h += '<td class="' + esc(x.cls) + (changed ? ' moi' : '') + '"' + (x.cs > 1 ? ' colspan="' + x.cs + '"' : '') +
+             (x.rs > 1 ? ' rowspan="' + x.rs + '"' : '') + '>' + x.html + '</td>';
+      });
+      h += '</tr>';
+    });
+    $('sx').innerHTML = h + '</tbody></table>';
+    lastCells = cells;
+    $('sx').hidden = !d.rows.length; $('msg').hidden = !!d.rows.length;
+    fit();
+    if (!d.rows.length) $('msg').textContent = d.loi || 'Tab ngày này chưa có số liệu.';
+  }
+
+  function fillDates(d) {
+    var sel = $('ngay');
+    if (sel.options.length !== d.dates.length) {
+      sel.innerHTML = d.dates.slice().reverse().map(function (iso) {
+        return '<option value="' + iso + '">' + shortLabel(iso) + '</option>'; }).join('');
+    }
+    sel.value = d.ngay;
+    var i = d.dates.indexOf(d.ngay);
+    $('prev').disabled = i <= 0; $('next').disabled = i >= d.dates.length - 1;
+    $('prev').title = i > 0 ? 'Ngày trước: ' + label(d.dates[i - 1]) : '';
+    $('next').title = i < d.dates.length - 1 ? 'Ngày sau: ' + label(d.dates[i + 1]) : '';
+  }
+
+  function vnToday() {  // ngày hôm nay theo giờ Việt Nam, không theo đồng hồ máy khách
+    var d = new Date(Date.now() + 7 * 3600000);
+    return d.toISOString().slice(0, 10);
+  }
+  function vnTime() { return new Date(Date.now() + 7 * 3600000).toISOString().slice(11, 19); }
+  function parseName(name) {  // '15/12/2026', '05/12/2026', '9/12/2026' -> '2026-12-15'; T2, CN… -> null
+    var m = name.trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+    if (!m) return null;
+    var d = new Date(Date.UTC(+m[3], m[2] - 1, +m[1]));
+    if (d.getUTCDate() !== +m[1] || d.getUTCMonth() !== m[2] - 1) return null;
+    return d.toISOString().slice(0, 10);
+  }
+  function getText(url) {
+    return fetch(url, {cache: 'no-store'}).then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); });
+  }
+  function loadTabs() {  // danh sách tab (ngày -> gid) từ trang htmlview, giữ 5 phút
+    if (tabs && Date.now() - tabsAt < LIST_TTL) return Promise.resolve(tabs);
+    return getText(BASE + '/htmlview').then(function (page) {
+      var re = /items\.push\(\{name: "((?:[^"\\]|\\.)*)", pageUrl: "[^"]*", gid: "(\d+)"/g, m, found = {}, n = 0;
+      while ((m = re.exec(page))) {
+        var iso = parseName(JSON.parse('"' + m[1] + '"'));
+        if (iso && !found[iso]) { found[iso] = m[2]; n++; }  // trùng ngày: lấy tab đứng trước
+      }
+      if (!n) throw new Error('Không thấy tab ngày');
+      tabs = found; tabsAt = Date.now(); return tabs;
+    }).catch(function (e) { if (tabs) return tabs; throw e; });
+  }
+  function cleanCell(td) {  // bỏ link / script phòng xa, giữ div / span / br của Google
+    td.querySelectorAll('script,style').forEach(function (x) { x.remove(); });
+    td.querySelectorAll('a').forEach(function (a) { a.replaceWith.apply(a, Array.prototype.slice.call(a.childNodes)); });
+    td.querySelectorAll('*').forEach(function (x) {
+      Array.prototype.slice.call(x.attributes).forEach(function (at) {
+        if (/^on|^href$|^src$/i.test(at.name)) x.removeAttribute(at.name); });
+    });
+    return td.innerHTML;
+  }
+  function parseSheet(page) {  // HTML htmlview 1 tab -> {css, cols, rows} cắt cột A–M, đến dòng sau "Tổng"
+    var css = [], re = /\.ritz \.waffle \.(s\d+)\{([^}]*)\}/g, m;
+    while ((m = re.exec(page))) css.push('.sx .' + m[1] + '{' + m[2].replace(/font-family:[^;]*;/g, '') + '}');
+    var doc = new DOMParser().parseFromString(page, 'text/html');
+    var table = doc.querySelector('table.waffle');
+    if (!table) throw new Error('Không thấy bảng');
+    var cols = [];
+    table.querySelectorAll('thead th[id]').forEach(function (th) {
+      var w = /width:\s*(\d+)px/.exec(th.getAttribute('style') || '');
+      if (w && cols.length < MAX_COLS) cols.push(+w[1]);
+    });
+    if (cols.length === MAX_COLS) cols[MAX_COLS - 1] = Math.max(cols[MAX_COLS - 1], 120);  // chữ "Lệch" tràn sang cột N
+    var rows = [], busy = {}, last = null, trs = table.querySelectorAll('tbody > tr');
+    for (var r = 0; r < trs.length; r++) {
+      var c = 0, out = [];
+      trs[r].querySelectorAll(':scope > td').forEach(function (td) {
+        while (busy[r + ':' + c]) c++;
+        var cs = +td.getAttribute('colspan') || 1, rs = +td.getAttribute('rowspan') || 1;
+        for (var dr = 0; dr < rs; dr++) for (var dc = 0; dc < cs; dc++) if (dr || dc) busy[(r + dr) + ':' + (c + dc)] = 1;
+        if (c < MAX_COLS) {
+          var cls = td.getAttribute('class') || '';
+          out.push({cls: /^[\w -]*$/.test(cls) ? cls : '', c: c, cs: Math.min(cs, MAX_COLS - c), rs: rs,
+                    t: td.textContent.trim(), html: cleanCell(td)});
+        }
+        c += cs;
+      });
+      rows.push(out);
+      if (last === null && out.length && out[0].t.toLowerCase().indexOf('tổng') === 0) last = r + 1;
+      if (last !== null && r >= last) break;
+    }
+    if (last === null) {  // không thấy dòng "Tổng": lấy tới dòng cuối còn chữ trong 45 dòng đầu
+      rows = rows.slice(0, 45);
+      while (rows.length && !rows[rows.length - 1].some(function (x) { return x.t; })) rows.pop();
+    }
+    rows.forEach(function (row, i) { row.forEach(function (x) { x.rs = Math.min(x.rs, rows.length - i); }); });
+    return {css: css.join('\n'), cols: cols, rows: rows};
+  }
+
+  function load(iso, isPoll) {
+    if (loading && isPoll) return;
+    loading = true; clearTimeout(timer);
+    loadTabs().then(function (t) {
+      var dates = Object.keys(t).sort();
+      if (!t[iso]) {  // mặc định: tab hôm nay (giờ VN), chưa có -> tab gần nhất trước đó
+        var today = vnToday(), past = dates.filter(function (d) { return d <= today; });
+        iso = past.length ? past[past.length - 1] : dates[0];
+      }
+      return getText(BASE + '/htmlview/sheet?headers=false&gid=' + t[iso]).then(function (page) {
+        var d = parseSheet(page);
+        d.ngay = iso; d.dates = dates; d.sig = JSON.stringify(d.rows); d.luc = vnTime();
+        return d;
+      });
+    }).then(function (d) {
+      var sameDay = d.ngay === cur;
+      if (!sameDay) { lastCells = null; sig = null; }
+      cur = d.ngay; fillDates(d);
+      if (d.sig !== sig) { render(d); sig = d.sig; }
+      document.title = 'Sổ xanh ' + label(d.ngay);
+      var u = new URL(location.href); u.searchParams.set('ngay', dmy(d.ngay));
+      history.replaceState(null, '', u);
+      $('st').className = 'st';
+      $('st-t').textContent = 'Trực tiếp · cập nhật lúc ' + d.luc;
+    }).catch(function () {
+      $('st').className = 'st err';
+      $('st-t').textContent = '📶 Chưa đọc được Google Sheet, đang thử lại…';
+      if (!cur) $('msg').textContent = 'Mạng đang chậm hoặc sheet chưa chia sẻ "Bất kỳ ai có đường liên kết", đang thử lại…';
+    }).then(function () {
+      loading = false;
+      if (!document.hidden) timer = setTimeout(function () { load(cur, true); }, POLL);
+    });
+  }
+
+  // Vừa màn hình (mặc định trên điện thoại) <-> cỡ thật (kéo ngang để xem). Nhớ lựa chọn trên máy này.
+  var big = localStorage.getItem('sx-big') === '1';
+  function fit() {
+    var t = $('sx').querySelector('table'); if (!t) return;
+    $('sx').style.zoom = 1;
+    var room = $('sx').parentNode.clientWidth - 20, w = t.offsetWidth;
+    var z = big || w <= room ? 1 : Math.max(0.3, room / w);
+    $('sx').style.zoom = z;
+    $('zoom').textContent = big ? '↔' : '🔍';
+    $('zoom').title = big ? 'Thu bảng vừa màn hình' : 'Phóng to chữ (kéo ngang để xem)';
+    $('zoom').hidden = w <= room && !big;
+  }
+  $('zoom').onclick = function () { big = !big; localStorage.setItem('sx-big', big ? '1' : '0'); fit(); };
+  window.addEventListener('resize', fit);
+  $('ngay').onchange = function () { load(this.value); };
+  $('prev').onclick = function () { var s = $('ngay'); if (s.selectedIndex < s.options.length - 1) load(s.options[s.selectedIndex + 1].value); };
+  $('next').onclick = function () { var s = $('ngay'); if (s.selectedIndex > 0) load(s.options[s.selectedIndex - 1].value); };
+  $('homnay').onclick = function () { load(null); };
+  document.addEventListener('visibilitychange', function () {
+    clearTimeout(timer); if (!document.hidden) load(cur, true);
+  });
+  var start = new URLSearchParams(location.search).get('ngay');
+  var m = start && start.match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/);
+  load(m ? m[3] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2) : null);
+})();
+</script>
+</body></html>

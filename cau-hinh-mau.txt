@@ -5,9 +5,6 @@
 # Tự đặt chuỗi dài khó đoán (chữ thường + số), giữ kín, chỉ gửi cho người được xem.
 SO_XANH_KEY=
 
-# Mã Google Sheet (phần giữa /d/ và /edit trong link). Trống = sổ "SỔ XANH LỚN" của đại lý.
-SO_XANH_SHEET=
-
 # Cổng máy chủ
 PORT=5600
 

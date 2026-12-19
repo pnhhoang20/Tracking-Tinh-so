@@ -6,13 +6,15 @@ Người dùng giao tiếp tiếng Việt; chú thích trong mã viết tiếng 
 
 | Tệp | Vai trò |
 |---|---|
-| `server.py` | Máy chủ HTTP cổng 5600: `/` trang, `/api?ngay=DD-MM-YYYY` dữ liệu, `/robots.txt` chặn hết, `/health`. Đọc `cau-hinh.txt`. Quyền xem: localhost (không header Cloudflare) hoặc `?key=SO_XANH_KEY`, còn lại 404. no-store + noindex. Nhật ký che `key=` |
-| `so_xanh.py` | Đọc sheet: danh sách tab từ `/htmlview` (`items.push({name, gid})`, giữ 5 phút), từng tab từ `/htmlview/sheet?headers=false&gid=` (giữ 10 giây/tab, khóa riêng từng tab). `parse_sheet` lấy CSS `.ritz .waffle .sN` → `.sx .sN`, dò ô gộp (colspan/rowspan) để cắt cột A–M (`MAX_COLS`), dừng ở dòng sau "Tổng". Chứa luôn HTML/JS của trang (`PAGE`) |
-| `cau-hinh-mau.txt` | Mẫu cấu hình (SO_XANH_KEY, SO_XANH_SHEET, PORT, LISTEN). `cau-hinh.txt` không đưa lên git |
+| `index.html` | Toàn bộ website (HTML + CSS + JS thuần), chạy tĩnh trên GitHub Pages. Trình duyệt đọc thẳng Google (Google trả CORS cho bản htmlview công khai): danh sách tab từ `/htmlview` (`items.push({name, gid})`, giữ 5 phút), từng tab từ `/htmlview/sheet?headers=false&gid=`. `parseSheet` lấy CSS `.ritz .waffle .sN` → `.sx .sN`, dò ô gộp (colspan/rowspan) để cắt cột A–M (`MAX_COLS`), dừng ở dòng sau "Tổng" |
+| `server.py` | Không bắt buộc: máy chủ cổng 5600 phục vụ `index.html` chỉ cho localhost hoặc `?key=SO_XANH_KEY` (còn lại 404), no-store + noindex, nhật ký che `key=`. Đọc `cau-hinh.txt` |
+| `cau-hinh-mau.txt` | Mẫu cấu hình (SO_XANH_KEY, PORT, LISTEN). `cau-hinh.txt` không đưa lên git |
+| `.nojekyll` | GitHub Pages phục vụ nguyên file, không qua Jekyll |
 
-- Tên tab: `15/12/2026`, `05/12/2026`, `9/12/2026` đều nhận (`_parse_name`); tab T2…CN, "Variable" bị bỏ qua.
-  Có tab ngày tương lai (sổ tạo trước). Mặc định mở tab hôm nay (giờ VN), chưa có → tab gần nhất trước đó.
-- Trang: hỏi /api 15 giây/lần (tab ẩn thì dừng), chỉ vẽ lại khi `sig` đổi, ô đổi chữ viền cam 4 giây; điện thoại dùng CSS `zoom`
+- GitHub Pages: Settings → Pages → Deploy from a branch → main / root. Không có mã xem; tài khoản miễn phí cần repo công khai.
+- Tên tab: `15/12/2026`, `05/12/2026`, `9/12/2026` đều nhận (`parseName`); tab T2…CN, "Variable" bị bỏ qua.
+  Có tab ngày tương lai (sổ tạo trước). Mặc định mở tab hôm nay (giờ VN, `vnToday`), chưa có → tab gần nhất trước đó.
+- Trang: đọc lại tab đang xem 15 giây/lần (tab ẩn thì dừng), chỉ vẽ lại khi `sig` đổi, ô đổi chữ viền cam 4 giây; điện thoại dùng CSS `zoom`
   thu bảng vừa màn hình (nút 🔍, nhớ trong localStorage). Ô chọn ngày nhãn ngắn "T3, 15/12/2026" (vừa iPhone).
 - Cột M nới 120px (chữ "T" / "Lệch" trên Google tràn sang cột N trống).
 - Kiểm tra giao diện: Playwright (chromium có sẵn), `devices['iPhone 13']`.
