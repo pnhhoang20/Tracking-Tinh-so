@@ -42,6 +42,7 @@ main{padding:10px;overflow-x:auto}
 .sx table{border-collapse:collapse;table-layout:fixed}
 .sx td{overflow:hidden;vertical-align:bottom;font-size:13px;line-height:1.25;height:24px}
 .sx td.moi{animation:moi 4s ease-out}
+.sx.cho{opacity:.4;transition:opacity .15s}
 @keyframes moi{0%,40%{box-shadow:inset 0 0 0 3px #ff9800;background-color:#fff3c4}}
 @media (prefers-reduced-motion:reduce){.st .dot,.sx td.moi{animation:none}}
 #zoom{font-size:18px;padding:0 10px}
@@ -73,8 +74,18 @@ main{padding:10px;overflow-x:auto}
   var BASE = 'https://docs.google.com/spreadsheets/d/' + SHEET;
   var MAX_COLS = 13;             // cột A–M (STT … GHI CHÚ + cột ghi "T" / "Lệch")
   var POLL = 15000, LIST_TTL = 300000;
-  var timer = null, cur = null, sig = null, lastCells = null, loading = false;
-  var tabs = null, tabsAt = 0;   // {"2026-12-15": gid}
+  var timer = null, sig = null, lastCells = null, loading = false;
+  var cur = null;                // ngày đang chọn (đổi ngay khi bấm)
+  var shown = null;              // ngày đang vẽ trên bảng
+  var reqId = 0;                 // lượt tải mới nhất: kết quả của lượt cũ (bấm ngày khác rồi) bị bỏ qua
+  var cache = {}, inflight = {}; // gid -> bảng đã đọc / đang đọc
+  var tabs = null, tabsAt = 0, tabsP = null;   // {"2026-12-15": gid}
+  try {  // nhớ danh sách ngày từ lần mở trước -> mở trang đọc ngay bảng, không chờ danh sách (~2 giây)
+    var saved = JSON.parse(localStorage.getItem('sx-tabs') || 'null');
+    if (saved && saved.data && Object.keys(saved.data).length) tabs = saved.data;
+    var last = JSON.parse(localStorage.getItem('sx-last') || 'null');  // bảng xem lần trước: hiện ngay, rồi đọc lại
+    if (last && last.gid && last.d) cache[last.gid] = last.d;
+  } catch (e) {}
   var $ = function (id) { return document.getElementById(id); };
   var THU = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
   function dmy(iso) { var p = iso.split('-'); return p[2] + '-' + p[1] + '-' + p[0]; }
@@ -174,17 +185,42 @@ main{padding:10px;overflow-x:auto}
   function getText(url) {
     return fetch(url, {cache: 'no-store'}).then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); });
   }
-  function loadTabs() {  // danh sách tab (ngày -> gid) từ trang htmlview, giữ 5 phút
-    if (tabs && Date.now() - tabsAt < LIST_TTL) return Promise.resolve(tabs);
-    return getText(BASE + '/htmlview').then(function (page) {
+  function fetchTabs() {  // danh sách tab (ngày -> gid) từ trang htmlview
+    if (tabsP) return tabsP;
+    tabsP = getText(BASE + '/htmlview').then(function (page) {
       var re = /items\.push\(\{name: "((?:[^"\\]|\\.)*)", pageUrl: "[^"]*", gid: "(\d+)"/g, m, found = {}, n = 0;
       while ((m = re.exec(page))) {
         var iso = parseName(JSON.parse('"' + m[1] + '"'));
         if (iso && !found[iso]) { found[iso] = m[2]; n++; }  // trùng ngày: lấy tab đứng trước
       }
       if (!n) throw new Error('Không thấy tab ngày');
-      tabs = found; tabsAt = Date.now(); return tabs;
-    }).catch(function (e) { if (tabs) return tabs; throw e; });
+      tabs = found; tabsAt = Date.now();
+      try { localStorage.setItem('sx-tabs', JSON.stringify({data: found})); } catch (e) {}
+      return tabs;
+    });
+    tabsP.then(function () { tabsP = null; }, function () { tabsP = null; });
+    return tabsP;
+  }
+  function loadTabs() {  // có sẵn (kể cả bản nhớ lần trước) -> dùng ngay, quá 5 phút thì đọc lại nền
+    if (tabs) {
+      if (Date.now() - tabsAt > LIST_TTL) fetchTabs().catch(function () {});
+      return Promise.resolve(tabs);
+    }
+    return fetchTabs();
+  }
+  function fetchSheet(gid) {  // đọc + cắt 1 tab; nhiều lượt hỏi cùng tab -> chỉ 1 yêu cầu tới Google
+    if (inflight[gid]) return inflight[gid];
+    var p = inflight[gid] = getText(BASE + '/htmlview/sheet?headers=false&gid=' + gid).then(function (page) {
+      var d = parseSheet(page);
+      d.sig = JSON.stringify(d.rows); d.luc = vnTime();
+      cache[gid] = d;
+      if (gid === (tabs && tabs[cur])) {
+        try { localStorage.setItem('sx-last', JSON.stringify({gid: gid, d: d})); } catch (e) {}
+      }
+      return d;
+    });
+    p.then(function () { delete inflight[gid]; }, function () { delete inflight[gid]; });
+    return p;
   }
   function cleanCell(td) {  // bỏ link / script phòng xa, giữ div / span / br của Google
     td.querySelectorAll('script,style').forEach(function (x) { x.remove(); });
@@ -233,35 +269,63 @@ main{padding:10px;overflow-x:auto}
     return {css: css.join('\n'), cols: cols, rows: rows};
   }
 
+  function sortedDates(t) { return Object.keys(t).sort(); }
+  function pick(t, dates, iso) {  // ngày không có tab -> tab hôm nay (giờ VN), chưa có -> tab gần nhất trước đó
+    if (t[iso]) return iso;
+    var today = vnToday(), past = dates.filter(function (d) { return d <= today; });
+    return past.length ? past[past.length - 1] : dates[0];
+  }
+  function display(d, iso, dates) {
+    if (iso !== shown) { lastCells = null; sig = null; }  // sang ngày khác: không viền cam cả bảng
+    shown = iso;
+    fillDates({ngay: iso, dates: dates});
+    if (d.sig !== sig) { render(d); sig = d.sig; }
+    $('sx').classList.remove('cho');
+    document.title = 'Sổ xanh ' + label(iso);
+    var u = new URL(location.href); u.searchParams.set('ngay', dmy(iso));
+    history.replaceState(null, '', u);
+  }
+  function prefetch(t, dates, iso) {  // tải sẵn ngày trước / sau -> bấm ‹ › hiện ngay
+    var i = dates.indexOf(iso);
+    [i - 1, i + 1].forEach(function (k, n) {
+      var gid = dates[k] && t[dates[k]];
+      if (gid && !cache[gid]) setTimeout(function () { fetchSheet(gid).catch(function () {}); }, 300 + n * 400);
+    });
+  }
+
   function load(iso, isPoll) {
     if (loading && isPoll) return;
+    var my = ++reqId;
     loading = true; clearTimeout(timer);
     loadTabs().then(function (t) {
-      var dates = Object.keys(t).sort();
-      if (!t[iso]) {  // mặc định: tab hôm nay (giờ VN), chưa có -> tab gần nhất trước đó
-        var today = vnToday(), past = dates.filter(function (d) { return d <= today; });
-        iso = past.length ? past[past.length - 1] : dates[0];
+      var dates = sortedDates(t);
+      iso = pick(t, dates, iso);
+      cur = iso;
+      if (iso !== shown) {  // phản hồi ngay khi bấm: đổi nhãn ngày, có bản đã đọc thì hiện luôn
+        var c = cache[t[iso]];
+        if (c) { display(c, iso, dates); $('st').className = 'st'; $('st-t').textContent = 'Đang cập nhật…'; }
+        else {
+          fillDates({ngay: iso, dates: dates});
+          $('sx').classList.add('cho');
+          $('st').className = 'st';
+          $('st-t').textContent = 'Đang tải ' + shortLabel(iso) + '…';
+        }
       }
-      return getText(BASE + '/htmlview/sheet?headers=false&gid=' + t[iso]).then(function (page) {
-        var d = parseSheet(page);
-        d.ngay = iso; d.dates = dates; d.sig = JSON.stringify(d.rows); d.luc = vnTime();
-        return d;
-      });
-    }).then(function (d) {
-      var sameDay = d.ngay === cur;
-      if (!sameDay) { lastCells = null; sig = null; }
-      cur = d.ngay; fillDates(d);
-      if (d.sig !== sig) { render(d); sig = d.sig; }
-      document.title = 'Sổ xanh ' + label(d.ngay);
-      var u = new URL(location.href); u.searchParams.set('ngay', dmy(d.ngay));
-      history.replaceState(null, '', u);
+      return fetchSheet(t[iso]).then(function (d) { return [d, iso, dates, t]; });
+    }).then(function (r) {
+      if (my !== reqId) return;  // trong lúc chờ đã bấm sang ngày khác
+      display(r[0], r[1], r[2]);
       $('st').className = 'st';
-      $('st-t').textContent = 'Trực tiếp · cập nhật lúc ' + d.luc;
+      $('st-t').textContent = 'Trực tiếp · cập nhật lúc ' + r[0].luc;
+      prefetch(r[3], r[2], r[1]);
     }).catch(function () {
+      if (my !== reqId) return;
+      $('sx').classList.remove('cho');
       $('st').className = 'st err';
       $('st-t').textContent = '📶 Chưa đọc được Google Sheet, đang thử lại…';
-      if (!cur) $('msg').textContent = 'Mạng đang chậm hoặc sheet chưa chia sẻ "Bất kỳ ai có đường liên kết", đang thử lại…';
+      if (!shown) $('msg').textContent = 'Mạng đang chậm hoặc sheet chưa chia sẻ "Bất kỳ ai có đường liên kết", đang thử lại…';
     }).then(function () {
+      if (my !== reqId) return;
       loading = false;
       if (!document.hidden) timer = setTimeout(function () { load(cur, true); }, POLL);
     });

@@ -19,5 +19,9 @@ Người dùng giao tiếp tiếng Việt; chú thích trong mã viết tiếng 
   tuần bắt đầu T2, chỉ bấm được ngày có tab, ô hôm nay viền xanh, ngày đang xem nền xanh; nút tháng khóa ngoài khoảng có tab.
   Nút trong lịch phải `stopPropagation` (bị vẽ lại -> tách khỏi DOM -> bị coi là bấm ra ngoài, lịch đóng). Điện thoại: `.pick`
   static để lịch canh giữa theo header. Nhãn nút ngắn "T3, 15/12/2026" (vừa iPhone).
+- Tốc độ (19/12, người dùng chê đổi ngày chậm – Google trả 0,3–3,5 giây/tab): bấm là đổi nhãn ngay, bảng mờ (`.cho`) đến khi có số;
+  `cache[gid]` giữ bảng đã đọc (hiện tức thì, vẫn đọc lại nền); `prefetch` tải sẵn ngày trước/sau; `inflight` gộp yêu cầu trùng;
+  `reqId` bỏ kết quả lượt cũ (bấm ngày khác lúc đang tải / đang tự cập nhật). localStorage: `sx-tabs` (danh sách ngày),
+  `sx-last` (bảng đang xem) -> mở lại trang hiện bảng ~0,1 giây. `cur` = ngày đang chọn, `shown` = ngày đang vẽ.
 - Cột M nới 120px (chữ "T" / "Lệch" trên Google tràn sang cột N trống).
 - Kiểm tra giao diện: Playwright (chromium có sẵn), `devices['iPhone 13']`.
