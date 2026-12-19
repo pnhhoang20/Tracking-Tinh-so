@@ -25,5 +25,9 @@ Người dùng giao tiếp tiếng Việt; chú thích trong mã viết tiếng 
   `sx-last` (bảng đang xem) -> mở lại trang hiện bảng ~0,1 giây. `cur` = ngày đang chọn, `shown` = ngày đang vẽ.
 - Kẻ ô trên iPhone (19/12): bảng thu ~35% bằng CSS `zoom` -> nét 1px còn ~0,4px, Safari bỏ không vẽ (Chromium vẫn vẽ nên
   Playwright không thấy lỗi). `parseSheet` đổi `Npx solid` thành `calc(Npx * var(--bz, 1))`, `fit` đặt `--bz = 1 / zoom`.
+- Chậm phía Google (19/12): file ~396 tab × 993 dòng × 32 cột ≈ 12,6 triệu ô (Google ghi `cellSizeBucket=RITZ_SHEET_CELLS_10M_TO_15M`),
+  mỗi tab chỉ dùng ~51 dòng. Đọc 1 tab: lượt nhanh ~0,3 giây, lượt chậm 2–15 giây (thường cả mấy lượt cùng chậm khi tab chưa được
+  Google nạp). `getText` gửi thêm yêu cầu song song sau `HEDGE_MS` = 1 giây (tối đa 3, tham số `r=` để khác URL), lấy cái về trước.
+  Cách trị tận gốc: thu nhỏ file (xóa dòng trống dưới mỗi tab / chuyển tab cũ sang file lưu trữ) – chưa làm, cần người dùng đồng ý.
 - Cột M nới 120px (chữ "T" / "Lệch" trên Google tràn sang cột N trống).
 - Kiểm tra giao diện: Playwright (chromium có sẵn), `devices['iPhone 13']`.

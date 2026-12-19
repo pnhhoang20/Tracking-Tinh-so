@@ -182,8 +182,31 @@ main{padding:10px;overflow-x:auto}
     if (d.getUTCDate() !== +m[1] || d.getUTCMonth() !== m[2] - 1) return null;
     return d.toISOString().slice(0, 10);
   }
+  // Sheet rất lớn (~396 tab, 10–15 triệu ô): Google thường trả 0,2 giây nhưng có lượt phải nạp lại cả file, 3–14 giây.
+  // Chờ quá HEDGE_MS (lượt nhanh chỉ ~0,3 giây) thì gửi thêm 1 yêu cầu song song (thường rơi vào máy chủ Google đã nạp sẵn), lấy cái về trước,
+  // hủy cái còn lại. Tối đa 3 yêu cầu cùng lúc.
+  var HEDGE_MS = 1000;
   function getText(url) {
-    return fetch(url, {cache: 'no-store'}).then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); });
+    return new Promise(function (resolve, reject) {
+      var ctrls = [], done = false, failed = 0, tries = 0, t = null;
+      function finish() { done = true; clearTimeout(t); ctrls.forEach(function (c) { try { c.abort(); } catch (e) {} }); }
+      function go() {
+        var c = window.AbortController ? new AbortController() : null;
+        if (c) ctrls.push(c);
+        var n = ++tries, u = n > 1 ? url + (url.indexOf('?') < 0 ? '?' : '&') + 'r=' + n + Date.now() : url;
+        fetch(u, {cache: 'no-store', signal: c ? c.signal : undefined}).then(function (r) {
+          if (!r.ok) throw new Error(r.status); return r.text();
+        }).then(function (txt) {
+          if (!done) { finish(); resolve(txt); }
+        }).catch(function (e) {
+          if (done) return;
+          if (++failed >= tries && tries >= 3) { finish(); reject(e); }
+          else if (failed >= tries) { clearTimeout(t); go(); }  // lỗi hết -> thử lại ngay
+        });
+        if (n < 3) t = setTimeout(function () { if (!done) go(); }, HEDGE_MS);
+      }
+      go();
+    });
   }
   function fetchTabs() {  // danh sách tab (ngày -> gid) từ trang htmlview
     if (tabsP) return tabsP;
