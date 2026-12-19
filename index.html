@@ -35,6 +35,7 @@ button:disabled{opacity:.4;cursor:default}
 .st{font-size:14px;white-space:nowrap;opacity:.95}
 .st .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#7CFC9A;margin-right:5px;animation:nh 1.6s infinite}
 .st.err .dot{background:#ffb4a8;animation:none}
+.st.lock .dot{display:none}
 @keyframes nh{50%{opacity:.25}}
 main{padding:10px;overflow-x:auto}
 .wrap{width:max-content;margin:0 auto;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.15)}
@@ -80,6 +81,9 @@ main{padding:10px;overflow-x:auto}
   var reqId = 0;                 // lượt tải mới nhất: kết quả của lượt cũ (bấm ngày khác rồi) bị bỏ qua
   var cache = {}, inflight = {}; // gid -> bảng đã đọc / đang đọc
   var tabs = null, tabsAt = 0, tabsP = null;   // {"2026-12-15": gid}
+  // Tab đã khóa: bản lưu sẵn trong data/ (GitHub Actions tạo, xem tools/luu_tab_khoa.py) -> hiện ngay, không chờ Google.
+  // Vẫn đối chiếu với Google 1 lần / phiên ở chế độ nền (khóa kiểu "chỉ cảnh báo" vẫn sửa được).
+  var khoa = {}, snap = {}, checked = {};
   try {  // nhớ danh sách ngày từ lần mở trước -> mở trang đọc ngay bảng, không chờ danh sách (~2 giây)
     var saved = JSON.parse(localStorage.getItem('sx-tabs') || 'null');
     if (saved && saved.data && Object.keys(saved.data).length) tabs = saved.data;
@@ -87,6 +91,13 @@ main{padding:10px;overflow-x:auto}
     if (last && last.gid && last.d) cache[last.gid] = last.d;
   } catch (e) {}
   var $ = function (id) { return document.getElementById(id); };
+  var idxP = fetch('data/index.json?v=' + Math.floor(Date.now() / 60000)).then(function (r) {
+    return r.ok ? r.json() : null;
+  }).then(function (ix) {
+    if (!ix) return;
+    (ix.khoa || []).forEach(function (d) { khoa[d] = 1; });
+    if (!tabs && ix.tabs) { tabs = ix.tabs; tabsAt = 0; }  // danh sách Google đọc lại ở chế độ nền
+  }).catch(function () {});
   var THU = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
   function dmy(iso) { var p = iso.split('-'); return p[2] + '-' + p[1] + '-' + p[0]; }
   function label(iso) { var p = iso.split('-'), d = new Date(+p[0], p[1] - 1, +p[2]);
@@ -95,6 +106,19 @@ main{padding:10px;overflow-x:auto}
     return (w ? 'T' + (w + 1) : 'CN') + ', ' + p[2] + '/' + p[1] + '/' + p[0]; }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 
+  function sigOf(rows) {  // dấu vân tay số liệu: chữ + vị trí + kiểu ô (không phụ thuộc cách viết HTML)
+    return JSON.stringify(rows.map(function (r) { return r.map(function (x) {
+      return [x.c, x.cs || 1, x.rs || 1, x.cls || '', x.t]; }); }));
+  }
+  function norm(rows) {  // ô gọn trong bản lưu -> đủ khóa
+    return rows.map(function (r) { return r.map(function (x) {
+      return {c: x.c, t: x.t, cls: x.cls || '', cs: x.cs || 1, rs: x.rs || 1, html: x.html != null ? x.html : esc(x.t)}; }); });
+  }
+  function getSnap(iso) {
+    if (snap[iso]) return Promise.resolve(snap[iso]);
+    return fetch('data/' + iso + '.json').then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (d) { d.rows = norm(d.rows); d.sig = sigOf(d.rows); snap[iso] = d; return d; });
+  }
   function render(d) {
     $('sheet-css').textContent = d.css || '';
     var h = '<table><colgroup>';
@@ -235,7 +259,7 @@ main{padding:10px;overflow-x:auto}
     if (inflight[gid]) return inflight[gid];
     var p = inflight[gid] = getText(BASE + '/htmlview/sheet?headers=false&gid=' + gid).then(function (page) {
       var d = parseSheet(page);
-      d.sig = JSON.stringify(d.rows); d.luc = vnTime();
+      d.sig = sigOf(d.rows); d.luc = vnTime();
       cache[gid] = d;
       if (gid === (tabs && tabs[cur])) {
         try { localStorage.setItem('sx-last', JSON.stringify({gid: gid, d: d})); } catch (e) {}
@@ -314,46 +338,65 @@ main{padding:10px;overflow-x:auto}
   function prefetch(t, dates, iso) {  // tải sẵn ngày trước / sau -> bấm ‹ › hiện ngay
     var i = dates.indexOf(iso);
     [i - 1, i + 1].forEach(function (k, n) {
-      var gid = dates[k] && t[dates[k]];
-      if (gid && !cache[gid]) setTimeout(function () { fetchSheet(gid).catch(function () {}); }, 300 + n * 400);
+      var day = dates[k], gid = day && t[day];
+      if (!gid) return;
+      if (khoa[day]) { if (!snap[day]) getSnap(day).catch(function () {}); }
+      else if (!cache[gid]) setTimeout(function () { fetchSheet(gid).catch(function () {}); }, 300 + n * 400);
     });
+  }
+
+  function setSt(txt, err) { $('st').className = 'st' + (err ? ' err' : '') + (/^🔒/.test(txt) ? ' lock' : ''); $('st-t').textContent = txt; }
+  function checkLocked(iso, gid, dates) {  // tab khóa: đối chiếu bản lưu với Google 1 lần, ở chế độ nền
+    if (checked[gid]) return;
+    checked[gid] = 1;
+    fetchSheet(gid).then(function (d) {
+      if (cur !== iso) return;
+      if (d.sig !== sig) display(d, iso, dates);
+      setSt('🔒 Sổ đã khóa · đã đối chiếu Google lúc ' + d.luc);
+    }).catch(function () { checked[gid] = 0; });
   }
 
   function load(iso, isPoll) {
     if (loading && isPoll) return;
     var my = ++reqId;
     loading = true; clearTimeout(timer);
-    loadTabs().then(function (t) {
+    idxP.then(loadTabs).then(function (t) {
       var dates = sortedDates(t);
       iso = pick(t, dates, iso);
       cur = iso;
+      var locked = !!khoa[iso], c = locked ? snap[iso] : cache[t[iso]];
       if (iso !== shown) {  // phản hồi ngay khi bấm: đổi nhãn ngày, có bản đã đọc thì hiện luôn
-        var c = cache[t[iso]];
-        if (c) { display(c, iso, dates); $('st').className = 'st'; $('st-t').textContent = 'Đang cập nhật…'; }
+        if (c) { display(c, iso, dates); setSt(locked ? '🔒 Sổ đã khóa · bản lưu' : 'Đang cập nhật…'); }
         else {
           fillDates({ngay: iso, dates: dates});
           $('sx').classList.add('cho');
-          $('st').className = 'st';
-          $('st-t').textContent = 'Đang tải ' + shortLabel(iso) + '…';
+          setSt('Đang tải ' + shortLabel(iso) + '…');
         }
       }
-      return fetchSheet(t[iso]).then(function (d) { return [d, iso, dates, t]; });
+      if (locked) {
+        return getSnap(iso).then(function (d) { return [d, iso, dates, t, true]; }, function () {
+          return fetchSheet(t[iso]).then(function (d) { return [d, iso, dates, t, false]; });  // thiếu bản lưu -> đọc Google
+        });
+      }
+      return fetchSheet(t[iso]).then(function (d) { return [d, iso, dates, t, false]; });
     }).then(function (r) {
       if (my !== reqId) return;  // trong lúc chờ đã bấm sang ngày khác
       display(r[0], r[1], r[2]);
-      $('st').className = 'st';
-      $('st-t').textContent = 'Trực tiếp · cập nhật lúc ' + r[0].luc;
+      if (r[4]) {
+        if (!checked[r[3][r[1]]]) setSt('🔒 Sổ đã khóa · bản lưu' + (r[0].luu ? ' ' + r[0].luu : ''));
+        checkLocked(r[1], r[3][r[1]], r[2]);
+      } else setSt('Trực tiếp · cập nhật lúc ' + r[0].luc);
       prefetch(r[3], r[2], r[1]);
     }).catch(function () {
       if (my !== reqId) return;
       $('sx').classList.remove('cho');
-      $('st').className = 'st err';
-      $('st-t').textContent = '📶 Chưa đọc được Google Sheet, đang thử lại…';
+      setSt('📶 Chưa đọc được Google Sheet, đang thử lại…', true);
       if (!shown) $('msg').textContent = 'Mạng đang chậm hoặc sheet chưa chia sẻ "Bất kỳ ai có đường liên kết", đang thử lại…';
     }).then(function () {
       if (my !== reqId) return;
       loading = false;
-      if (!document.hidden) timer = setTimeout(function () { load(cur, true); }, POLL);
+      // tab khóa không đổi -> không hỏi lại 15 giây/lần
+      if (!document.hidden && !khoa[cur]) timer = setTimeout(function () { load(cur, true); }, POLL);
     });
   }
 

@@ -10,6 +10,18 @@ lấy **trực tiếp** từ Google Sheet "SỔ XANH LỚN": sửa trên sheet l
 Toàn bộ nằm trong `index.html` (trình duyệt đọc thẳng Google Sheet), không cần máy chủ.
 Google Sheet phải giữ chia sẻ **"Bất kỳ ai có đường liên kết – Người xem"**.
 
+## Tab đã khóa lưu sẵn (mở nhanh)
+
+Tab đã khóa trên Google Sheet (Dữ liệu → Bảo vệ trang tính) không còn thay đổi nên được lưu sẵn thành file trong `data/`
+(`tools/luu_tab_khoa.py`) → mở trong ~0,1 giây thay vì chờ Google 2–5 giây. Trang vẫn đối chiếu với Google 1 lần ở chế độ nền.
+Tab chưa khóa vẫn đọc trực tiếp và tự cập nhật 15 giây/lần.
+
+GitHub Actions (`.github/workflows/luu-tab-khoa.yml`) tự lưu tab mới khóa 30 phút/lần. Cần **khóa API Google** (miễn phí):
+1. Vào https://console.cloud.google.com → tạo dự án → APIs & Services → Library → bật **Google Sheets API**.
+2. APIs & Services → Credentials → Create credentials → **API key** → (nên) Restrict key: chỉ Google Sheets API.
+3. Repo GitHub → Settings → Secrets and variables → Actions → New repository secret: tên `GOOGLE_API_KEY`, dán khóa.
+4. Tab Actions → "Lưu tab đã khóa" → Run workflow để chạy thử.
+
 ## Chạy trên GitHub Pages
 
 Settings → Pages → Source: **Deploy from a branch**, Branch: **main**, thư mục **/ (root)** → Save.
