@@ -10,6 +10,13 @@ trạng thái riêng `books[key]` (`bk` = sổ đang xem); `cache` / `snap` / `c
 "GHI CHÚ" + 1 (ngày thường 13 cột A–M; Thứ Bảy 4 đài: 16 cột A–P; không thấy tiêu đề thì `cols: 13`), `tong: true`; 4 sổ còn lại lấy cả vùng có chữ, bỏ dòng / cột trống cuối. Tab không phải ngày (Dashboard, Template) không hiện.
 `loadTabs(iso)`: danh sách ngày đã nhớ mà thiếu ngày cần xem thì chờ danh sách mới từ Google (không mở nhầm ngày cũ).
 
+**Tỉ lệ ế (30/12/2026, chỉ Sổ xanh)**: `#tabs` (Sổ / Tỉ lệ ế / So sánh ngày), `view` = `so|e|tuan` (`?xem=`), vẽ vào `#tl` bằng `veTiLe`
+(gọi từ `display`). `phanTich` đọc bảng: nhận công ty từng đài = bảng trên cùng (số sau dấu "="), cột VÉ GIAO + G.THÊM và VÉ Ế thứ k = đài thứ k.
+Mức theo thông báo 11/12/2026 (`MUC_E`): Thành phố Thứ 7 2%, An Giang 0, còn lại 1%; ngày trước đó chỉ hiện tỉ lệ. Người dùng muốn: tính vượt
+**riêng từng đài, không bù qua lại**; ai có đài trả ế mà sổ không ghi giao (Cửu ghi hết vào cột Thành phố) thì tính trên tổng + dấu ⚠.
+Màu theo số lần vượt mức, xếp theo lượng vượt. So với **cùng thứ tuần trước** (mỗi thứ đài khác nhau). Trước 11/2026 sổ chỉ ghi ế ngày Thứ Bảy.
+Đơn vị trong sổ: nghìn đồng mệnh giá. `TEN` gộp tên viết nhiều kiểu.
+
 | Tệp | Vai trò |
 |---|---|
 | `index.html` | Toàn bộ website (HTML + CSS + JS thuần), chạy tĩnh trên GitHub Pages. Trình duyệt đọc thẳng Google (Google trả CORS cho bản htmlview công khai): danh sách tab từ `/htmlview` (`items.push({name, gid})`, giữ 5 phút), từng tab từ `/htmlview/sheet?headers=false&gid=`. `parseSheet` lấy CSS `.ritz .waffle .sN` → `.sx .sN`, dò ô gộp (colspan/rowspan) để cắt cột A–M (`MAX_COLS`), dừng ở dòng sau "Tổng" |

@@ -8,6 +8,8 @@ lấy **trực tiếp** từ Google Sheet "SỔ XANH LỚN": sửa trên sheet l
 
 - Mỗi ngày một tab tên `15/12/2026`; trang có ô chọn ngày, nút ‹ › và "Hôm nay". Link có ngày: `?ngay=15-12-2026`.
 - Sổ xanh hiện đúng vùng của sổ: cột A–M (STT … GHI CHÚ; Thứ Bảy có 4 đài nên đến cột P), đến dòng sau "Tổng"; giữ màu ô, chữ gạch ngang, ô gộp.
+- Sổ xanh có thêm tab **Tỉ lệ ế** (từng đài so với vé nhận công ty, từng người so với mức được trả) và **So sánh ngày**
+  (7 ngày, so với cùng thứ tuần trước). Link thẳng: `?so=xanh&xem=e` / `&xem=tuan`. Đổi mức trả ế: sửa `MUC_E` trong `index.html`.
 - Điện thoại: bảng tự thu vừa màn hình, nút 🔍 để phóng to.
 
 Toàn bộ nằm trong `index.html` (trình duyệt đọc thẳng Google Sheet), không cần máy chủ.

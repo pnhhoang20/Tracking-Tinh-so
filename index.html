@@ -58,6 +58,37 @@ main{padding:10px;overflow-x:auto}
 @media (max-width:600px){header{padding:6px;gap:6px}#so-btn{font-size:17px}
   .nav{width:100%}.pick{flex:1 1 auto;min-width:0;position:static}#date-btn{flex:1;min-width:0}
   button{font-size:16px;min-height:42px}button{padding:0 9px}.st{font-size:13px;width:100%;text-align:center}}
+#tabs{display:flex;background:#fff;border-bottom:1px solid #cfd6db;justify-content:center}
+#tabs[hidden]{display:none}
+#tabs button{flex:1;max-width:220px;border:0;border-radius:0;color:#555;border-bottom:3px solid transparent}
+#tabs button.on{color:#0b5d3b;border-bottom-color:#0b5d3b}
+#tl{display:none;max-width:760px;margin:0 auto}
+body[data-view=e] #tl,body[data-view=tuan] #tl{display:block}
+body[data-view=e] #sx,body[data-view=tuan] #sx,body[data-view=e] #zoom,body[data-view=tuan] #zoom,
+body[data-view=e] #msg,body[data-view=tuan] #msg{display:none}
+#tl section{background:#fff;border-radius:12px;box-shadow:0 1px 4px rgba(0,0,0,.15);padding:10px;margin-bottom:12px}
+#tl h2{font-size:17px;margin:2px 0 8px}
+#tl p{font-size:14px;color:#444;margin:6px 0;line-height:1.4}
+#tl table{width:100%;border-collapse:collapse;font-size:15px}
+#tl th{font-size:13px;color:#555;text-align:right;padding:5px 3px;font-weight:bold}
+#tl td{text-align:right;padding:7px 3px;border-top:1px solid #e6e9ec;white-space:nowrap}
+#tl th:first-child,#tl td:first-child{text-align:left}
+#tl tr.tong td{border-top:2px solid #555;font-weight:bold}
+#tl tr.ng{cursor:pointer}
+#tl tr.ng td:first-child{font-weight:bold;white-space:normal}
+#tl tr.ct td{background:#f6f7f8;border-top:0;text-align:left;white-space:normal;font-size:14px;line-height:1.6}
+#tl tr.dai td{border-top:0;padding-top:0;text-align:left;white-space:normal;font-size:13px;color:#555}
+#tl .mo{color:#666}
+#tl .tag{display:inline-block;min-width:54px;text-align:center;padding:4px 5px;border-radius:6px}
+#tl .c0{background:#eef0f2;color:#333}#tl .c1{background:#fbd9d3;color:#111}#tl .c2{background:#f0948a;color:#111}
+#tl .c3{background:#b3261e;color:#fff;font-weight:bold}#tl .cx{background:#fff;color:#111;border:1px solid #ccd3d8}
+#tl .lg{display:flex;gap:4px;font-size:12px;margin:4px 0 8px}#tl .lg span{flex:1;text-align:center;padding:4px 2px;border-radius:5px}
+#tl .hm{overflow-x:auto}
+#tl .hm table{border-collapse:separate;border-spacing:2px}#tl .hm th{text-align:center;padding:2px 0}#tl .hm th:first-child{text-align:left}
+#tl .hm td{border:0;text-align:center;padding:7px 1px;border-radius:4px;font-size:14px;min-width:34px}
+#tl .hm td:first-child{text-align:left;font-weight:bold;white-space:normal;padding-right:4px}
+#tl .hm td.w{border:1px solid #ccd3d8;font-weight:bold}
+@media (max-width:600px){#tl .hm td{font-size:12.5px;min-width:0}#tl .hm th{font-size:12px}#tl .hm td:first-child{font-size:12.5px}#tl table{font-size:14px}#tl section{padding:8px}#tabs button{padding:0 4px}}
 @media print{header{display:none}body{background:#fff}main{padding:0}.wrap{box-shadow:none}}
 </style>
 <style id="sheet-css"></style>
@@ -75,7 +106,8 @@ main{padding:10px;overflow-x:auto}
   </div>
   <div class="st" id="st"><span class="dot"></span><span id="st-t">Đang tải…</span></div>
 </header>
-<main><div class="msg" id="msg">Đang tải sổ…</div><div class="wrap sx" id="sx" hidden></div></main>
+<nav id="tabs" hidden><button data-v="so">Sổ</button><button data-v="e">Tỉ lệ ế</button><button data-v="tuan">So sánh ngày</button></nav>
+<main><div id="tl"></div><div class="msg" id="msg">Đang tải sổ…</div><div class="wrap sx" id="sx" hidden></div></main>
 <script>
 (function () {
   // Đọc thẳng Google Sheet từ trình duyệt (Google cho phép CORS với bản htmlview công khai) -> chạy được trên
@@ -385,8 +417,10 @@ main{padding:10px;overflow-x:auto}
     fillDates({ngay: iso, dates: dates});
     if (d.sig !== sig) { render(d); sig = d.sig; }
     $('sx').classList.remove('cho');
+    veTiLe();
     document.title = bk.conf.ten + ' ' + label(iso);
     var u = new URL(location.href); u.searchParams.set('so', bk.key); u.searchParams.set('ngay', dmy(iso));
+    if (view === 'so') u.searchParams.delete('xem'); else u.searchParams.set('xem', view);
     history.replaceState(null, '', u);
   }
   function prefetch(t, dates, iso) {  // tải sẵn ngày trước / sau -> bấm ‹ › hiện ngay
@@ -456,10 +490,188 @@ main{padding:10px;overflow-x:auto}
     });
   }
 
+  // ===== Tỉ lệ ế (chỉ Sổ xanh) =====
+  // Mức nhận trả ế theo thông báo của đại lý; đổi mức thì thêm 1 dòng (ngày áp dụng mới nhất đứng trước).
+  // tp7 = đài Thành phố Thứ 7; ma = mức riêng theo mã đài; khac = các đài còn lại.
+  var MUC_E = [{tu: '2026-12-11', tp7: 0.02, ma: {AG: 0}, khac: 0.01}];
+  var DAI = {BT: 'Bến Tre', VT: 'Vũng Tàu', BL: 'Bạc Liêu', 'ĐN': 'Đồng Nai', CT: 'Cần Thơ', ST: 'Sóc Trăng', TN: 'Tây Ninh', AG: 'An Giang',
+    BTH: 'Bình Thuận', VL: 'Vĩnh Long', BD: 'Bình Dương', TV: 'Trà Vinh', TP7: 'Thành phố', TP2: 'Thành phố', TP: 'Thành phố', LA: 'Long An',
+    BP: 'Bình Phước', HG: 'Hậu Giang', TG: 'Tiền Giang', KG: 'Kiên Giang', 'ĐL': 'Đà Lạt', 'ĐT': 'Đồng Tháp', CM: 'Cà Mau'};
+  var TEN = {'HOÀ': 'HÒA', 'NGOC': 'NGỌC', 'NGỌC H': 'NGỌC', 'NGOC H': 'NGỌC'};  // cùng 1 người, sổ viết nhiều kiểu
+  var view = 'so', mo = {}, veId = 0;
+  function so(t) { var v = String(t || '').replace(/,/g, ''); return /^-?\d+(\.\d+)?$/.test(v) ? +v : 0; }
+  function fm(x) { return Math.round(x).toString().replace(/\B(?=(\d{3})+$)/g, ','); }
+  function pc(e, g) { return g ? (e / g * 100).toFixed(1) + '%' : '–'; }
+  function daiTen(ma) { return DAI[ma.toUpperCase()] || ma; }
+  function mucE(iso, ma) {  // null = ngày chưa áp dụng thông báo
+    var r = MUC_E.filter(function (x) { return iso >= x.tu; })[0]; if (!r) return null;
+    ma = ma.toUpperCase();
+    if (/^TP/.test(ma) && new Date(iso + 'T00:00:00Z').getUTCDay() === 6) return r.tp7;
+    return r.ma[ma] != null ? r.ma[ma] : r.khac;
+  }
+  function phanTich(d, iso) {  // bảng Sổ xanh 1 ngày -> {dai: [{ma, nhan, e, muc}], nguoi: [...], nhan, e}
+    var dai = [], ng = {}, thu = [], h = null, tong = null;
+    d.rows.forEach(function (row) {
+      if (tong) return;
+      var m = {}; row.forEach(function (x) { m[x.c] = x.t; });
+      if (!h) {
+        if ((m[0] || '') === 'STT') {
+          h = {};
+          row.forEach(function (x) { var t = x.t.toUpperCase(); if (t === 'VÉ GIAO') h.g = x.c; if (t === 'G.THÊM') h.t = x.c; if (t === 'VÉ Ế') { h.e = x.c; h.n = x.cs || 1; } });
+        } else {  // bảng nhận từ công ty: TG | 8.7 | x | 160,000 | = | 1,392,000
+          var i = row.findIndex(function (x) { return x.t === '='; });
+          if (m[1] && i > 0 && row[i + 1] && so(row[i + 1].t)) dai.push({ma: m[1], nhan: so(row[i + 1].t), e: 0, muc: mucE(iso, m[1])});
+        }
+        return;
+      }
+      if (h.g == null || h.e == null) return;
+      var v = [], co = false;
+      for (var k = 0; k < h.n; k++) {
+        var g = so(m[h.g + k]) + (h.t != null ? so(m[h.t + k]) : 0), e = so(m[h.e + k]);
+        v.push([g, e]); if (g || e) co = true;
+      }
+      if (/^tổng/i.test(m[0] || '')) { tong = v; return; }
+      if (!co) return;
+      var ten = (m[1] || '').normalize('NFC').trim().replace(/\s+/g, ' ').toUpperCase() || '(không ghi tên)'; ten = TEN[ten] || ten;
+      if (!ng[ten]) { ng[ten] = v; thu.push(ten); }
+      else ng[ten] = ng[ten].map(function (a, k) { return [a[0] + v[k][0], a[1] + v[k][1]]; });
+    });
+    var kq = {dai: dai, nguoi: [], nhan: 0, e: 0, coMuc: MUC_E.some(function (x) { return iso >= x.tu; })};
+    dai.forEach(function (x, k) {
+      x.e = tong && tong[k] ? tong[k][1] : 0;
+      if (!x.e) thu.forEach(function (t) { x.e += ng[t][k] ? ng[t][k][1] : 0; });
+      kq.nhan += x.nhan; kq.e += x.e;
+    });
+    kq.duoc = dai.reduce(function (a, x) { return a + x.nhan * (x.muc || 0); }, 0);
+    thu.forEach(function (t) {
+      var o = {ten: t, g: 0, e: 0, duoc: 0, vuot: 0, gop: false, ct: []};
+      ng[t].forEach(function (a, k) {
+        var x = dai[k], muc = x ? x.muc || 0 : 0;
+        o.g += a[0]; o.e += a[1]; o.duoc += a[0] * muc;
+        if (a[1] && !a[0]) o.gop = true;  // trả ế đài mà sổ không ghi giao -> không tính riêng từng đài được
+        if (a[0] || a[1]) o.ct.push({ma: x ? x.ma : '?', g: a[0], e: a[1], muc: muc, duoc: a[0] * muc, vuot: Math.max(0, a[1] - a[0] * muc)});
+      });
+      // tính riêng từng đài, không bù qua lại; sổ ghi gộp -> tính trên tổng
+      o.vuot = o.gop ? Math.max(0, o.e - o.duoc) : o.ct.reduce(function (s, x) { return s + x.vuot; }, 0);
+      kq.nguoi.push(o);
+    });
+    return kq;
+  }
+  function mau(e, duoc, vuot, coMuc) {
+    if (!coMuc) return 'cx';
+    if (vuot < 0.5) return 'c0';
+    var m = duoc ? e / duoc : 99; return m <= 2 ? 'c1' : m <= 5 ? 'c2' : 'c3';
+  }
+  function tag(o, coMuc) { return '<span class="tag ' + mau(o.e, o.duoc, o.vuot, coMuc) + '">' + pc(o.e, o.g) + '</span>'; }
+  var CHU = '<div class="lg"><span class="c0">trong mức</span><span class="c1">đến 2 lần</span><span class="c2">2–5 lần</span><span class="c3">trên 5 lần mức</span></div>';
+  function chenh(a, b) {  // chênh lệch điểm %: a, b = {e, nhan}
+    if (!a || !b || !a.nhan || !b.nhan) return '<span class="mo">–</span>';
+    var x = +(+(a.e / a.nhan * 100).toFixed(1) - +(b.e / b.nhan * 100).toFixed(1)).toFixed(1);  // trừ số đã làm tròn cho khớp bảng
+    return x === 0 ? '= 0' : (x > 0 ? '▲ ' : '▼ ') + Math.abs(x).toFixed(1);
+  }
+  function lui(iso, n) { return new Date(Date.parse(iso + 'T00:00:00Z') - n * 86400000).toISOString().slice(0, 10); }
+  function docNgay(iso) {  // bảng 1 ngày: bản lưu tab khóa / đã đọc / hỏi Google; không có tab -> null
+    var gid = bk.tabs && bk.tabs[iso];
+    if (!gid) return Promise.resolve(null);
+    var g = function () { return cache[PRE + gid] ? Promise.resolve(cache[PRE + gid]) : fetchSheet(gid); };
+    return (bk.khoa[iso] ? getSnap(iso).catch(g) : g()).then(function (d) { return phanTich(d, iso); }).catch(function () { return {loi: 1}; });
+  }
+  function htmlNgay(k, tr, iso) {
+    if (!k || k.loi || !k.dai.length) return '<section><p>Chưa đọc được số liệu ngày này.</p></section>';
+    var cu = tr && !tr.loi && tr.e ? tr : null;
+    var h = '<section><h2>Cả sổ · ' + label(iso) + '</h2>';
+    if (!k.e) return h + '<p>Sổ ngày này <b>chưa ghi vé ế</b>.</p><button data-lui="1">‹ Xem ngày trước</button></section>';
+    if (!bk.khoa[iso]) h += '<p>⏳ Sổ chưa khóa, vé ế có thể còn nhập thêm.</p>';
+    h += '<table><tr><th>Đài</th><th>Nhận công ty</th><th>Ế</th><th>Tỉ lệ</th><th>Mức</th><th>So tuần trước</th></tr>';
+    k.dai.forEach(function (x) {
+      var c = cu && cu.dai.filter(function (y) { return y.ma === x.ma; })[0], vu = Math.max(0, x.e - x.nhan * (x.muc || 0));
+      h += '<tr><td>' + esc(daiTen(x.ma)) + '</td><td>' + fm(x.nhan) + '</td><td>' + fm(x.e) + '</td><td>' +
+        tag({e: x.e, g: x.nhan, duoc: x.nhan * (x.muc || 0), vuot: vu}, k.coMuc) + '</td><td class="mo">' + (x.muc == null ? '–' : x.muc * 100 + '%') + '</td><td>' + chenh(x, c) + '</td></tr>';
+    });
+    h += '<tr class="tong"><td>Tổng</td><td>' + fm(k.nhan) + '</td><td>' + fm(k.e) + '</td><td>' + pc(k.e, k.nhan) + '</td><td class="mo">' +
+      (k.coMuc ? pc(k.duoc, k.nhan) : '–') + '</td><td>' + chenh(k, cu) + '</td></tr></table>';
+    h += '<p>So với ' + label(lui(iso, 7)) + ' (cùng thứ, cùng đài), tính bằng điểm %: ▲ ế nhiều hơn, ▼ ế ít hơn.</p></section>';
+    var L = k.nguoi.slice().sort(function (a, b) { return k.coMuc && b.vuot - a.vuot || b.e - a.e || b.g - a.g; });
+    h += '<section><h2>Từng người</h2>';
+    h += k.coMuc ? '<p><b>' + L.filter(function (o) { return o.vuot >= 0.5; }).length + '/' + L.length + ' người</b> trả ế vượt mức. Chạm vào tên để xem từng đài.</p>' + CHU
+      : '<p>Ngày này trước thông báo tỉ lệ trả ế (11/12/2026) nên chỉ hiện tỉ lệ, không xét vượt mức.</p>';
+    h += '<table><tr><th>Tên</th><th>Giao</th><th>Trả ế</th><th>Tỉ lệ</th>' + (k.coMuc ? '<th>Vượt mức</th>' : '') + '</tr>';
+    L.forEach(function (o) {
+      h += '<tr class="ng" data-ng="' + esc(o.ten) + '"><td>' + esc(o.ten) + (o.gop ? ' ⚠' : '') + '</td><td>' + fm(o.g) + '</td><td>' + fm(o.e) + '</td><td>' + tag(o, k.coMuc) + '</td>' +
+        (k.coMuc ? '<td>' + (o.vuot >= 0.5 ? '<b>' + fm(o.vuot) + '</b>' : '<span class="mo">–</span>') + '</td>' : '') + '</tr>';
+      if (!mo[o.ten]) return;
+      h += '<tr class="ct"><td colspan="5">' + o.ct.map(function (x) {
+        var t = '<b>' + esc(daiTen(x.ma)) + '</b>: giao ' + fm(x.g) + ', trả ế ' + fm(x.e);
+        if (x.e && !x.g) return t + ' ⚠ sổ không ghi giao đài này';
+        if (k.coMuc) t += x.muc ? ', được trả ' + fm(x.duoc) : ', không nhận ế';
+        if (k.coMuc && !o.gop) t += x.vuot >= 0.5 ? ' → <b>vượt ' + fm(x.vuot) + '</b>' : ' ✓';
+        return t;
+      }).join('<br>') + (o.gop && k.coMuc ? '<br>Tính trên tổng: được trả ' + fm(o.duoc) + ', trả ế ' + fm(o.e) + ' → <b>vượt ' + fm(o.vuot) + '</b>' : '') + '</td></tr>';
+    });
+    return h + '</table><p>Số trong bảng giữ đơn vị như trong sổ (nghìn đồng mệnh giá).</p></section>';
+  }
+  function thuNgan(iso) { var w = new Date(iso + 'T00:00:00Z').getUTCDay(); return w ? 'T' + (w + 1) : 'CN'; }
+  function htmlTuan(D7, iso) {  // D7: {ngày: phân tích} của 14 ngày
+    var ds = [], i; for (i = 6; i >= 0; i--) ds.push(lui(iso, i));
+    var ok = function (d) { var k = D7[d]; return k && !k.loi && k.e ? k : null; };
+    var h = '<section><h2>Cả sổ theo ngày</h2><table><tr><th>Ngày</th><th>Nhận công ty</th><th>Ế</th><th>Tỉ lệ</th><th>Tuần trước</th><th>So sánh</th></tr>';
+    var A = {e: 0, nhan: 0}, B = {e: 0, nhan: 0};
+    ds.slice().reverse().forEach(function (d) {
+      var k = D7[d], c = ok(lui(d, 7)), nh = '<tr><td><b>' + thuNgan(d) + '</b> ' + d.slice(8) + '/' + d.slice(5, 7) + '</td>';
+      if (!ok(d)) { h += nh + '<td colspan="5" class="mo">' + (!k ? 'không có sổ' : k.loi ? 'chưa đọc được' : 'chưa ghi vé ế') + '</td></tr>'; return; }
+      if (c) { A.e += k.e; A.nhan += k.nhan; B.e += c.e; B.nhan += c.nhan; }
+      h += nh + '<td>' + fm(k.nhan) + '</td><td>' + fm(k.e) + '</td><td>' + tag({e: k.e, g: k.nhan, duoc: k.duoc, vuot: Math.max(0, k.e - k.duoc)}, k.coMuc) + '</td><td>' +
+        (c ? pc(c.e, c.nhan) : '–') + '</td><td>' + chenh(k, c) + '</td></tr><tr class="dai"><td colspan="6">' +
+        k.dai.map(function (x) { return esc(daiTen(x.ma)) + ' <b>' + pc(x.e, x.nhan) + '</b>'; }).join(' · ') + (bk.khoa[d] ? '' : ' · ⏳ chưa khóa') + '</td></tr>';
+    });
+    if (A.nhan) h += '<tr class="tong"><td>Cộng</td><td>' + fm(A.nhan) + '</td><td>' + fm(A.e) + '</td><td>' + pc(A.e, A.nhan) + '</td><td>' + pc(B.e, B.nhan) + '</td><td>' + chenh(A, B) + '</td></tr>';
+    h += '</table><p>Tỉ lệ = vé ế ÷ vé nhận từ công ty. So với cùng thứ tuần trước vì mỗi thứ xổ đài khác nhau (điểm %): ▲ ế nhiều hơn, ▼ ế ít hơn. Dòng Cộng chỉ gồm ngày có đủ số cả hai tuần.</p></section>';
+    var N = {};
+    ds.forEach(function (d) { var k = ok(d); if (k) k.nguoi.forEach(function (o) { var n = N[o.ten] = N[o.ten] || {ten: o.ten, g: 0, e: 0, v: 0, d: {}}; n.g += o.g; n.e += o.e; n.v += k.coMuc ? o.vuot : 0; n.d[d] = o; }); });
+    h += '<section><h2>Từng người theo ngày (% ế)</h2>' + CHU + '<div class="hm"><table><tr><th>Tên</th>' +
+      ds.map(function (d) { return '<th>' + thuNgan(d) + '<br>' + d.slice(8) + '</th>'; }).join('') + '<th>7 ngày</th></tr>';
+    Object.keys(N).map(function (t) { return N[t]; }).sort(function (a, b) { return b.v - a.v || b.e - a.e; }).forEach(function (n) {
+      h += '<tr><td>' + esc(n.ten) + '</td>' + ds.map(function (d) {
+        var o = n.d[d]; if (!o) return '<td class="mo">·</td>';
+        return '<td class="' + mau(o.e, o.duoc, o.vuot, D7[d].coMuc) + '">' + (o.g ? (o.e ? (o.e / o.g * 100).toFixed(1) : '0') : '–') + '</td>';
+      }).join('') + '<td class="w">' + (n.g ? (n.e / n.g * 100).toFixed(1) : '–') + '</td></tr>';
+    });
+    return h + '</table></div><p>Xếp theo lượng trả ế vượt mức nhiều nhất. Dấu “·”: ngày không lấy vé hoặc chưa nhập ế.</p></section>';
+  }
+  function veTiLe() {  // vẽ tab đang chọn cho ngày đang xem
+    var xanh = bk.key === 'xanh', my = ++veId, iso = shown, b = bk;
+    if (!xanh) view = 'so';
+    $('tabs').hidden = !xanh; document.body.dataset.view = view;
+    $('tabs').querySelectorAll('button').forEach(function (x) { x.className = x.dataset.v === view ? 'on' : ''; });
+    if (view === 'so' || !iso) return;
+    var can = view === 'e' ? [iso, lui(iso, 7)] : Array.from({length: 14}, function (_, i) { return lui(iso, i); });
+    var key = view + iso;
+    if ($('tl').dataset.key !== key) { $('tl').dataset.key = key; $('tl').innerHTML = '<section><p>Đang tính…</p></section>'; }
+    Promise.all(can.map(docNgay)).then(function (r) {
+      if (my !== veId || b !== bk) return;
+      var h;
+      if (view === 'e') h = htmlNgay(r[0], r[1], iso);
+      else { var m = {}; can.forEach(function (d, i) { m[d] = r[i]; }); h = htmlTuan(m, iso); }
+      if ($('tl')._h !== h || !$('tl').querySelector('table')) { $('tl')._h = h; $('tl').innerHTML = h; }
+    });
+  }
+  $('tabs').onclick = function (e) {
+    var t = e.target.closest('button'); if (!t) return;
+    view = t.dataset.v;
+    var u = new URL(location.href); if (view === 'so') u.searchParams.delete('xem'); else u.searchParams.set('xem', view);
+    history.replaceState(null, '', u);
+    veTiLe(); if (view === 'so') fit();
+  };
+  $('tl').onclick = function (e) {
+    if (e.target.closest('[data-lui]')) { $('prev').click(); return; }
+    var t = e.target.closest('[data-ng]'); if (!t) return;
+    mo[t.dataset.ng] = !mo[t.dataset.ng]; veTiLe();
+  };
+
   // Vừa màn hình (mặc định trên điện thoại) <-> cỡ thật (kéo ngang để xem). Nhớ lựa chọn trên máy này.
   var big = localStorage.getItem('sx-big') === '1';
   function fit() {
-    var t = $('sx').querySelector('table'); if (!t) return;
+    var t = $('sx').querySelector('table'); if (!t || view !== 'so') return;
     $('sx').style.zoom = 1; $('sx').style.setProperty('--bz', 1);
     var room = $('sx').parentNode.clientWidth - 20, w = t.offsetWidth;
     var z = big || w <= room ? 1 : Math.max(0.3, room / w);
@@ -501,6 +713,7 @@ main{padding:10px;overflow-x:auto}
   document.addEventListener('click', function () { if (!$('so-list').hidden) openBooks(false); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') openBooks(false); });
   var qs = new URLSearchParams(location.search), start = qs.get('ngay');
+  if (/^(e|tuan)$/.test(qs.get('xem') || '')) view = qs.get('xem');
   useBook(qs.get('so') || localStorage.getItem('sx-so') || 'xanh'); renderBooks();
   var m = start && start.match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/);
   load(m ? m[3] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2) : null);
