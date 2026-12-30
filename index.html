@@ -497,7 +497,7 @@ body[data-view=e] #msg,body[data-view=tuan] #msg{display:none}
   var DAI = {BT: 'Bến Tre', VT: 'Vũng Tàu', BL: 'Bạc Liêu', 'ĐN': 'Đồng Nai', CT: 'Cần Thơ', ST: 'Sóc Trăng', TN: 'Tây Ninh', AG: 'An Giang',
     BTH: 'Bình Thuận', VL: 'Vĩnh Long', BD: 'Bình Dương', TV: 'Trà Vinh', TP7: 'Thành phố', TP2: 'Thành phố', TP: 'Thành phố', LA: 'Long An',
     BP: 'Bình Phước', HG: 'Hậu Giang', TG: 'Tiền Giang', KG: 'Kiên Giang', 'ĐL': 'Đà Lạt', 'ĐT': 'Đồng Tháp', CM: 'Cà Mau'};
-  var TEN = {'HOÀ': 'HÒA', 'NGOC': 'NGỌC', 'NGỌC H': 'NGỌC', 'NGOC H': 'NGỌC'};  // cùng 1 người, sổ viết nhiều kiểu
+  var TEN = {'HOÀ': 'HÒA', 'NGOC': 'NGỌC', 'NGOC H': 'NGỌC H'};  // cùng 1 người, sổ viết nhiều kiểu (NGỌC và NGỌC H là 2 người khác nhau)
   var view = 'so', mo = {}, veId = 0;
   function so(t) { var v = String(t || '').replace(/,/g, ''); return /^-?\d+(\.\d+)?$/.test(v) ? +v : 0; }
   function fm(x) { return Math.round(x).toString().replace(/\B(?=(\d{3})+$)/g, ','); }
