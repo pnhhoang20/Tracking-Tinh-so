@@ -310,7 +310,7 @@ main{padding:10px;overflow-x:auto}
     });
     return td.innerHTML;
   }
-  // HTML htmlview 1 tab -> {css, cols, rows}. Sổ xanh: cột A–M, đến dòng sau "Tổng".
+  // HTML htmlview 1 tab -> {css, cols, rows}. Sổ xanh: cột A đến sau GHI CHÚ (A–M, Thứ Bảy A–P), đến dòng sau "Tổng".
   // Sổ khác: cả vùng có chữ (Google đã cắt sẵn vùng dùng; bỏ thêm dòng / cột trống ở cuối).
   function parseSheet(page, conf) {
     var MAX_COLS = conf.cols || 999;
@@ -322,6 +322,17 @@ main{padding:10px;overflow-x:auto}
     var doc = new DOMParser().parseFromString(page, 'text/html');
     var table = doc.querySelector('table.waffle');
     if (!table) throw new Error('Không thấy bảng');
+    if (conf.tong) {  // Thứ Bảy 4 đài -> bảng rộng hơn: cắt sau cột "GHI CHÚ" + 1 cột (ghi "T" / "Lệch"), không cố định cột M
+      Array.prototype.some.call(table.querySelectorAll('tbody > tr'), function (tr) {
+        var tds = tr.querySelectorAll(':scope > td'), c = 0;
+        if (!tds.length || tds[0].textContent.trim() !== 'STT') return false;
+        for (var i = 0; i < tds.length; i++) {
+          if (tds[i].textContent.trim().toUpperCase() === 'GHI CHÚ') { MAX_COLS = c + 2; break; }
+          c += +tds[i].getAttribute('colspan') || 1;
+        }
+        return true;
+      });
+    }
     var cols = [];
     table.querySelectorAll('thead th[id]').forEach(function (th) {
       var w = /width:\s*(\d+)px/.exec(th.getAttribute('style') || '');

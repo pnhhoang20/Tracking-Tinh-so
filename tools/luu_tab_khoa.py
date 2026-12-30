@@ -106,10 +106,19 @@ def parse_sheet(page, conf):
     table = table[:table.find("</table>")]
     if not table:
         raise ValueError("Không thấy bảng")
+    raw_rows = re.findall(r"<tr[^>]*>(.*?)</tr>", table[table.find("<tbody"):], re.S)
+    if conf.get("tong"):  # Thứ Bảy 4 đài -> bảng rộng hơn: cắt sau cột "GHI CHÚ" + 1 cột (ghi "T" / "Lệch")
+        for tr in raw_rows:
+            cells = [(int(dict(ATTR_RE.findall(a)).get("colspan", 1)),
+                      htmllib.unescape(re.sub(r"<[^>]+>", "", t)).strip().upper()) for a, t in CELL_RE.findall(tr)]
+            if cells and cells[0][1] == "STT":
+                names = [t for _, t in cells]
+                if "GHI CHÚ" in names:
+                    MAX_COLS = sum(cs for cs, _ in cells[:names.index("GHI CHÚ")]) + 2
+                break
     cols = [int(w) for w in re.findall(r'<th id="\d+C\d+" style="width:\s*(\d+)px;?"', table)][:MAX_COLS]
     if conf.get("rong") and len(cols) == MAX_COLS:
         cols[-1] = max(cols[-1], conf["rong"])
-    raw_rows = re.findall(r"<tr[^>]*>(.*?)</tr>", table[table.find("<tbody"):], re.S)
     rows, busy, last = [], set(), None
     for r, tr in enumerate(raw_rows[:MAX_ROWS]):
         c, out = 0, []

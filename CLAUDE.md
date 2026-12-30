@@ -6,8 +6,8 @@ Người dùng giao tiếp tiếng Việt; chú thích trong mã viết tiếng 
 
 **5 sổ (30/12/2026)**: `BOOKS` khai báo ở cả `index.html` và `tools/luu_tab_khoa.py` (phải giống nhau): `xanh`, `nho`, `tinh`,
 `ck`, `tong`. Menu `#so-btn` / `#so-list`, tham số `?so=`, nhớ trong localStorage `sx-so`; đổi sổ giữ ngày đang xem. Mỗi sổ có
-trạng thái riêng `books[key]` (`bk` = sổ đang xem); `cache` / `snap` / `checked` có tiền tố `PRE` ("nho:"). Sổ xanh cắt `cols: 13`,
-`tong: true`; 4 sổ còn lại lấy cả vùng có chữ, bỏ dòng / cột trống cuối. Tab không phải ngày (Dashboard, Template) không hiện.
+trạng thái riêng `books[key]` (`bk` = sổ đang xem); `cache` / `snap` / `checked` có tiền tố `PRE` ("nho:"). Sổ xanh cắt sau cột
+"GHI CHÚ" + 1 (ngày thường 13 cột A–M; Thứ Bảy 4 đài: 16 cột A–P; không thấy tiêu đề thì `cols: 13`), `tong: true`; 4 sổ còn lại lấy cả vùng có chữ, bỏ dòng / cột trống cuối. Tab không phải ngày (Dashboard, Template) không hiện.
 `loadTabs(iso)`: danh sách ngày đã nhớ mà thiếu ngày cần xem thì chờ danh sách mới từ Google (không mở nhầm ngày cũ).
 
 | Tệp | Vai trò |

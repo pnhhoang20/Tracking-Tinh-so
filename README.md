@@ -7,7 +7,7 @@ Link thẳng: `?so=xanh|nho|tinh|ck|tong&ngay=15-12-2026`. Bốn sổ sau hiện
 lấy **trực tiếp** từ Google Sheet "SỔ XANH LỚN": sửa trên sheet là trang tự cập nhật (15 giây/lần, Google có thể chậm thêm vài chục giây).
 
 - Mỗi ngày một tab tên `15/12/2026`; trang có ô chọn ngày, nút ‹ › và "Hôm nay". Link có ngày: `?ngay=15-12-2026`.
-- Sổ xanh hiện đúng vùng của sổ: cột A–M (STT … GHI CHÚ), đến dòng sau "Tổng"; giữ màu ô, chữ gạch ngang, ô gộp.
+- Sổ xanh hiện đúng vùng của sổ: cột A–M (STT … GHI CHÚ; Thứ Bảy có 4 đài nên đến cột P), đến dòng sau "Tổng"; giữ màu ô, chữ gạch ngang, ô gộp.
 - Điện thoại: bảng tự thu vừa màn hình, nút 🔍 để phóng to.
 
 Toàn bộ nằm trong `index.html` (trình duyệt đọc thẳng Google Sheet), không cần máy chủ.
