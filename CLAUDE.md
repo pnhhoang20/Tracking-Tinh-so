@@ -18,6 +18,8 @@ Vé ế từng đài = **cộng từng người**, không lấy dòng Tổng (c�
 Xếp theo lượng vượt. Trước 11/2026 sổ chỉ ghi ế ngày Thứ Bảy.
 Đơn vị trong sổ: nghìn đồng mệnh giá. `TEN` gộp tên viết nhiều kiểu; **NGỌC và NGỌC H là 2 người khác nhau** (sổ cũ hay ghi lẫn, không tự đoán).
 
+Ảnh ghi "Sổ đã khóa" khi ngày có trong `khoa` của index.json, còn lại ghi "Số lúc HH:MM dd/mm" (KHÔNG ghi "chưa khóa": trang không biết khóa tức thời).
+
 **Ảnh báo cáo** (`veAnh` vẽ canvas, `veTiLe` hiện ảnh + nút gửi / tải): bảng tổng Đài | Vé nhận | Vé ế | Tỉ lệ ế | Vượt + dòng Tổng; bảng từng người
 3 nhóm cột Vé giao | Vé ế | Tỉ lệ ế (đủ các đài) + Vượt. Người dùng đã chọn: không cột Chung (chỉ người ghi giao gộp hiện "gộp: x%"), không so tuần trước.
 

@@ -566,7 +566,7 @@ body[data-view=e] #sx,body[data-view=e] #zoom,body[data-view=e] #msg{display:non
     o(0, 0, W, 168, XANH);
     chu('BÁO CÁO VÉ Ế', L, 62, 50, '#ffffff', 1); chu(label(iso), L, 122, 34, '#d5ecdf');
     chu('Đại lý vé số Hữu', R, 62, 30, '#ffffff', 1, 'right');
-    chu(khoa ? 'Sổ đã khóa' : 'Sổ chưa khóa, số tạm tính', R, 122, 26, khoa ? '#d5ecdf' : '#ffe08a', 0, 'right');
+    chu(khoa ? 'Sổ đã khóa' : 'Số lúc ' + new Date().toLocaleString('vi-VN', {timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', hour12: false}), R, 122, 26, khoa ? '#d5ecdf' : '#ffe08a', 0, 'right');
     // bảng tổng: mỗi đài 1 dòng, cuối là cả sổ
     var hs = k.dai.map(function (d) { return {t: daiTen(d.ma), nhan: d.nhan, e: d.e, vu: k.coMuc ? Math.max(0, d.e - d.nhan * d.muc) : 0}; });
     hs.push({t: 'Tổng', nhan: k.nhan, e: k.e, vu: hs.reduce(function (a, z) { return a + z.vu; }, 0), tong: 1});
