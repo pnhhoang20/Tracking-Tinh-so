@@ -1,10 +1,13 @@
 # Tracking-Tinh-so – Sổ xanh
 
-Website chỉ để **xem** "Sổ xanh" (vé nhận theo ngày, vé giao / gửi thêm / vé ế từng người bán) của Đại lý vé số Hữu,
+Website chỉ để **xem** 5 sổ, chọn trong menu góc trái: Sổ xanh, Sổ nhỏ, Sổ tính tiền, Chuyển khoản, Tổng tiền.
+Link thẳng: `?so=xanh|nho|tinh|ck|tong&ngay=15-12-2026`. Bốn sổ sau hiện toàn bộ vùng có chữ của tab ngày.
+
+"Sổ xanh" (vé nhận theo ngày, vé giao / gửi thêm / vé ế từng người bán) của Đại lý vé số Hữu,
 lấy **trực tiếp** từ Google Sheet "SỔ XANH LỚN": sửa trên sheet là trang tự cập nhật (15 giây/lần, Google có thể chậm thêm vài chục giây).
 
 - Mỗi ngày một tab tên `15/12/2026`; trang có ô chọn ngày, nút ‹ › và "Hôm nay". Link có ngày: `?ngay=15-12-2026`.
-- Hiện đúng vùng của sổ: cột A–M (STT … GHI CHÚ), đến dòng sau "Tổng"; giữ màu ô, chữ gạch ngang, ô gộp.
+- Sổ xanh hiện đúng vùng của sổ: cột A–M (STT … GHI CHÚ), đến dòng sau "Tổng"; giữ màu ô, chữ gạch ngang, ô gộp.
 - Điện thoại: bảng tự thu vừa màn hình, nút 🔍 để phóng to.
 
 Toàn bộ nằm trong `index.html` (trình duyệt đọc thẳng Google Sheet), không cần máy chủ.
@@ -12,7 +15,7 @@ Google Sheet phải giữ chia sẻ **"Bất kỳ ai có đường liên kết �
 
 ## Tab đã khóa lưu sẵn (mở nhanh)
 
-Tab đã khóa trên Google Sheet (Dữ liệu → Bảo vệ trang tính) không còn thay đổi nên được lưu sẵn thành file trong `data/`
+Tab đã khóa trên Google Sheet (Dữ liệu → Bảo vệ trang tính) không còn thay đổi nên được lưu sẵn thành file trong `data/<sổ>/`
 (`tools/luu_tab_khoa.py`) → mở trong ~0,1 giây thay vì chờ Google 2–5 giây. Trang vẫn đối chiếu với Google 1 lần ở chế độ nền.
 Tab chưa khóa vẫn đọc trực tiếp và tự cập nhật 15 giây/lần.
 

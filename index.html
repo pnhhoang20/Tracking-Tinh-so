@@ -2,14 +2,14 @@
 <html lang="vi"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>Sổ xanh – Vé nhận theo ngày</title>
+<title>Sổ theo ngày</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%93%97%3C/text%3E%3C/svg%3E">
 <style>
 *{box-sizing:border-box}
 body{margin:0;font-family:Arial,Helvetica,sans-serif;background:#eef1f4;color:#111}
 header{position:sticky;top:0;z-index:5;background:#0b5d3b;color:#fff;padding:8px 10px;display:flex;flex-wrap:wrap;
   gap:8px;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,.2)}
-header h1{font-size:18px;margin:0 8px 0 0;white-space:nowrap}
+
 .nav{display:flex;gap:6px;align-items:center}
 button{font:inherit;font-size:17px;border-radius:8px;border:1px solid #0b5d3b;min-height:44px;touch-action:manipulation}
 button{background:#fff;color:#0b5d3b;font-weight:bold;padding:0 14px;cursor:pointer;white-space:nowrap}
@@ -32,6 +32,14 @@ button:disabled{opacity:.4;cursor:default}
 .cal-g button.sel{background:#0b5d3b;color:#fff;font-weight:bold}
 .cal-f{display:flex;justify-content:space-between;margin-top:8px;font-size:13px;color:#555;align-items:center}
 .cal-f button{min-height:38px;font-size:15px}
+.so{position:relative}
+#so-btn{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.55);font-size:18px}
+#so-btn::after{content:' ▾'}
+#so-list{position:absolute;top:calc(100% + 6px);left:0;z-index:21;min-width:230px;background:#fff;border-radius:12px;
+  box-shadow:0 8px 28px rgba(0,0,0,.3);padding:6px;display:flex;flex-direction:column;gap:4px}
+#so-list[hidden]{display:none}
+#so-list button{text-align:left;border-color:#cfe3d8;color:#111;font-weight:normal;font-size:18px}
+#so-list button.sel{background:#0b5d3b;color:#fff;font-weight:bold}
 .st{font-size:14px;white-space:nowrap;opacity:.95}
 .st .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#7CFC9A;margin-right:5px;animation:nh 1.6s infinite}
 .st.err .dot{background:#ffb4a8;animation:none}
@@ -47,7 +55,7 @@ main{padding:10px;overflow-x:auto}
 @keyframes moi{0%,40%{box-shadow:inset 0 0 0 3px #ff9800;background-color:#fff3c4}}
 @media (prefers-reduced-motion:reduce){.st .dot,.sx td.moi{animation:none}}
 #zoom{font-size:18px;padding:0 10px}
-@media (max-width:600px){header{padding:6px;gap:6px}header h1{font-size:16px;margin:0}
+@media (max-width:600px){header{padding:6px;gap:6px}#so-btn{font-size:17px}
   .nav{width:100%}.pick{flex:1 1 auto;min-width:0;position:static}#date-btn{flex:1;min-width:0}
   button{font-size:16px;min-height:42px}button{padding:0 9px}.st{font-size:13px;width:100%;text-align:center}}
 @media print{header{display:none}body{background:#fff}main{padding:0}.wrap{box-shadow:none}}
@@ -55,7 +63,8 @@ main{padding:10px;overflow-x:auto}
 <style id="sheet-css"></style>
 </head><body>
 <header>
-  <h1>📗 Sổ xanh</h1>
+  <div class="so"><button id="so-btn" aria-haspopup="menu" aria-expanded="false">📗 Sổ xanh</button>
+    <div id="so-list" role="menu" hidden></div></div>
   <div class="nav">
     <button id="prev" title="Ngày trước">‹</button>
     <div class="pick"><button id="date-btn" aria-haspopup="dialog" aria-expanded="false">Đang tải…</button>
@@ -71,33 +80,49 @@ main{padding:10px;overflow-x:auto}
 (function () {
   // Đọc thẳng Google Sheet từ trình duyệt (Google cho phép CORS với bản htmlview công khai) -> chạy được trên
   // GitHub Pages, không cần máy chủ. Sheet phải chia sẻ "Bất kỳ ai có đường liên kết – Người xem".
-  var SHEET = '19cC39PYQsuVAe0XcCG_kTBjriXqBBTJzYtRuf2siJV8';
-  var BASE = 'https://docs.google.com/spreadsheets/d/' + SHEET;
-  var MAX_COLS = 13;             // cột A–M (STT … GHI CHÚ + cột ghi "T" / "Lệch")
-  var POLL = 15000, LIST_TTL = 300000;
+  // 5 sổ (giống BOOKS trong tools/luu_tab_khoa.py). cols: số cột giữ lại (0 = cả vùng có chữ);
+  // tong: cắt đến dòng sau dòng "Tổng"; rong: độ rộng tối thiểu cột cuối (chữ tràn sang cột kế).
+  var BOOKS = [
+    {key: 'xanh', ten: 'Sổ xanh', icon: '📗', sheet: '19cC39PYQsuVAe0XcCG_kTBjriXqBBTJzYtRuf2siJV8', cols: 13, tong: true, rong: 120},
+    {key: 'nho', ten: 'Sổ nhỏ', icon: '📒', sheet: '1Ug1qlNwu-bxrIutnFJ6kzrLVkDePKkbvQrrZ6ZrjBk8'},
+    {key: 'tinh', ten: 'Sổ tính tiền', icon: '🧮', sheet: '1xgepgLXrBPI7ESC3Uqscw-5cYABVMe44EEcrongddc0'},
+    {key: 'ck', ten: 'Chuyển khoản', icon: '🏦', sheet: '1mBFpUegtsOeYbMAWvcmk7I7dRor8kJcZaYm0LGZWYqc'},
+    {key: 'tong', ten: 'Tổng tiền', icon: '💰', sheet: '17aQgddBo-rZY6YmRWg6OC-ND-LCM6jpj7VehNjSm4NM'}
+  ];
+  var POLL = 15000, LIST_TTL = 300000, MAX_ROWS = 400;
+  var bk = null, BASE = '', PRE = '';  // sổ đang xem, địa chỉ sheet, tiền tố khóa bộ nhớ ("xanh:")
+  var books = {};                      // key -> {conf, tabs, tabsAt, tabsP, khoa, idxP}
   var timer = null, sig = null, lastCells = null, loading = false;
   var cur = null;                // ngày đang chọn (đổi ngay khi bấm)
   var shown = null;              // ngày đang vẽ trên bảng
   var reqId = 0;                 // lượt tải mới nhất: kết quả của lượt cũ (bấm ngày khác rồi) bị bỏ qua
-  var cache = {}, inflight = {}; // gid -> bảng đã đọc / đang đọc
-  var tabs = null, tabsAt = 0, tabsP = null;   // {"2026-12-15": gid}
-  // Tab đã khóa: bản lưu sẵn trong data/ (GitHub Actions tạo, xem tools/luu_tab_khoa.py) -> hiện ngay, không chờ Google.
+  // Khóa bộ nhớ có tiền tố sổ (gid / ngày trùng nhau giữa các sổ): cache['nho:123'], snap['nho:2026-12-15'].
+  var cache = {}, inflight = {}; // bảng đã đọc / đang đọc
+  // Tab đã khóa: bản lưu sẵn trong data/<sổ>/ (GitHub Actions tạo, xem tools/luu_tab_khoa.py) -> hiện ngay, không chờ Google.
   // Vẫn đối chiếu với Google 1 lần / phiên ở chế độ nền (khóa kiểu "chỉ cảnh báo" vẫn sửa được).
-  var khoa = {}, snap = {}, checked = {};
-  try {  // nhớ danh sách ngày từ lần mở trước -> mở trang đọc ngay bảng, không chờ danh sách (~2 giây)
-    var saved = JSON.parse(localStorage.getItem('sx-tabs') || 'null');
-    if (saved && saved.data && Object.keys(saved.data).length) tabs = saved.data;
-    var last = JSON.parse(localStorage.getItem('sx-last') || 'null');  // bảng xem lần trước: hiện ngay, rồi đọc lại
-    if (last && last.gid && last.d) cache[last.gid] = last.d;
-  } catch (e) {}
+  var snap = {}, checked = {};
   var $ = function (id) { return document.getElementById(id); };
-  var idxP = fetch('data/index.json?v=' + Math.floor(Date.now() / 60000)).then(function (r) {
-    return r.ok ? r.json() : null;
-  }).then(function (ix) {
-    if (!ix) return;
-    (ix.khoa || []).forEach(function (d) { khoa[d] = 1; });
-    if (!tabs && ix.tabs) { tabs = ix.tabs; tabsAt = 0; }  // danh sách Google đọc lại ở chế độ nền
-  }).catch(function () {});
+  function lsKey(k) { return bk.key === 'xanh' ? 'sx-' + k : 'sx-' + bk.key + '-' + k; }  // sổ xanh giữ khóa cũ
+  function useBook(key) {  // chọn sổ: lần đầu thì đọc bản nhớ trên máy + data/<sổ>/index.json
+    var conf = BOOKS.filter(function (b) { return b.key === key; })[0] || BOOKS[0];
+    bk = books[conf.key];
+    BASE = 'https://docs.google.com/spreadsheets/d/' + conf.sheet; PRE = conf.key + ':';
+    if (bk) return;
+    var b = bk = books[conf.key] = {conf: conf, key: conf.key, tabs: null, tabsAt: 0, tabsP: null, khoa: {}};
+    try {  // nhớ danh sách ngày từ lần mở trước -> mở trang đọc ngay bảng, không chờ danh sách (~2 giây)
+      var saved = JSON.parse(localStorage.getItem(lsKey('tabs')) || 'null');
+      if (saved && saved.data && Object.keys(saved.data).length) b.tabs = saved.data;
+      var last = JSON.parse(localStorage.getItem(lsKey('last')) || 'null');  // bảng xem lần trước: hiện ngay, rồi đọc lại
+      if (last && last.gid && last.d && last.d.rows) cache[PRE + last.gid] = last.d;
+    } catch (e) {}
+    b.idxP = fetch('data/' + b.key + '/index.json?v=' + Math.floor(Date.now() / 60000)).then(function (r) {
+      return r.ok ? r.json() : null;
+    }).then(function (ix) {
+      if (!ix) return;
+      (ix.khoa || []).forEach(function (d) { b.khoa[d] = 1; });
+      if (!b.tabs && ix.tabs) { b.tabs = ix.tabs; b.tabsAt = 0; }  // danh sách Google đọc lại ở chế độ nền
+    }).catch(function () {});
+  }
   var THU = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
   function dmy(iso) { var p = iso.split('-'); return p[2] + '-' + p[1] + '-' + p[0]; }
   function label(iso) { var p = iso.split('-'), d = new Date(+p[0], p[1] - 1, +p[2]);
@@ -115,9 +140,10 @@ main{padding:10px;overflow-x:auto}
       return {c: x.c, t: x.t, cls: x.cls || '', cs: x.cs || 1, rs: x.rs || 1, html: x.html != null ? x.html : esc(x.t)}; }); });
   }
   function getSnap(iso) {
-    if (snap[iso]) return Promise.resolve(snap[iso]);
-    return fetch('data/' + iso + '.json').then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
-      .then(function (d) { d.rows = norm(d.rows); d.sig = sigOf(d.rows); snap[iso] = d; return d; });
+    var k = PRE + iso;
+    if (snap[k]) return Promise.resolve(snap[k]);
+    return fetch('data/' + bk.key + '/' + iso + '.json').then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (d) { d.rows = norm(d.rows); d.sig = sigOf(d.rows); snap[k] = d; return d; });
   }
   function render(d) {
     $('sheet-css').textContent = d.css || '';
@@ -180,7 +206,7 @@ main{padding:10px;overflow-x:auto}
     $('cal').hidden = !open; $('date-btn').setAttribute('aria-expanded', open ? 'true' : 'false');
     if (open) { calMonth = (cur || vnToday()).slice(0, 7); renderCal(); }
   }
-  $('date-btn').onclick = function (e) { e.stopPropagation(); openCal($('cal').hidden); };
+  $('date-btn').onclick = function (e) { e.stopPropagation(); if ($('so-list')) $('so-list').hidden = true; openCal($('cal').hidden); };
   $('cal').onclick = function (e) {
     e.stopPropagation();  // nút bị vẽ lại -> tách khỏi DOM -> không được coi là bấm ra ngoài
     var t = e.target.closest('button'); if (!t || t.disabled) return;
@@ -233,40 +259,46 @@ main{padding:10px;overflow-x:auto}
     });
   }
   function fetchTabs() {  // danh sách tab (ngày -> gid) từ trang htmlview
-    if (tabsP) return tabsP;
-    tabsP = getText(BASE + '/htmlview').then(function (page) {
+    var b = bk;
+    if (b.tabsP) return b.tabsP;
+    var p = b.tabsP = getText(BASE + '/htmlview').then(function (page) {
       var re = /items\.push\(\{name: "((?:[^"\\]|\\.)*)", pageUrl: "[^"]*", gid: "(\d+)"/g, m, found = {}, n = 0;
       while ((m = re.exec(page))) {
         var iso = parseName(JSON.parse('"' + m[1] + '"'));
         if (iso && !found[iso]) { found[iso] = m[2]; n++; }  // trùng ngày: lấy tab đứng trước
       }
       if (!n) throw new Error('Không thấy tab ngày');
-      tabs = found; tabsAt = Date.now();
-      try { localStorage.setItem('sx-tabs', JSON.stringify({data: found})); } catch (e) {}
-      return tabs;
+      b.tabs = found; b.tabsAt = Date.now();
+      try { localStorage.setItem(b.key === 'xanh' ? 'sx-tabs' : 'sx-' + b.key + '-tabs', JSON.stringify({data: found})); } catch (e) {}
+      return found;
     });
-    tabsP.then(function () { tabsP = null; }, function () { tabsP = null; });
-    return tabsP;
+    p.then(function () { b.tabsP = null; }, function () { b.tabsP = null; });
+    return p;
   }
-  function loadTabs() {  // có sẵn (kể cả bản nhớ lần trước) -> dùng ngay, quá 5 phút thì đọc lại nền
-    if (tabs) {
-      if (Date.now() - tabsAt > LIST_TTL) fetchTabs().catch(function () {});
-      return Promise.resolve(tabs);
+  function loadTabs(iso) {  // có sẵn (kể cả bản nhớ lần trước) -> dùng ngay, quá 5 phút thì đọc lại nền
+    var old = bk.tabs;
+    if (old) {
+      if (Date.now() - bk.tabsAt > LIST_TTL) {
+        var p = fetchTabs().catch(function () { return old; });
+        if (!old[iso || vnToday()]) return p;  // danh sách cũ chưa có ngày cần xem -> chờ danh sách mới, không mở nhầm ngày cũ
+      }
+      return Promise.resolve(old);
     }
     return fetchTabs();
   }
   function fetchSheet(gid) {  // đọc + cắt 1 tab; nhiều lượt hỏi cùng tab -> chỉ 1 yêu cầu tới Google
-    if (inflight[gid]) return inflight[gid];
-    var p = inflight[gid] = getText(BASE + '/htmlview/sheet?headers=false&gid=' + gid).then(function (page) {
-      var d = parseSheet(page);
+    var k = PRE + gid, b = bk;
+    if (inflight[k]) return inflight[k];
+    var p = inflight[k] = getText(BASE + '/htmlview/sheet?headers=false&gid=' + gid).then(function (page) {
+      var d = parseSheet(page, b.conf);
       d.sig = sigOf(d.rows); d.luc = vnTime();
-      cache[gid] = d;
-      if (gid === (tabs && tabs[cur])) {
-        try { localStorage.setItem('sx-last', JSON.stringify({gid: gid, d: d})); } catch (e) {}
+      cache[k] = d;
+      if (b === bk && gid === (b.tabs && b.tabs[cur])) {
+        try { localStorage.setItem(lsKey('last'), JSON.stringify({gid: gid, d: d})); } catch (e) {}
       }
       return d;
     });
-    p.then(function () { delete inflight[gid]; }, function () { delete inflight[gid]; });
+    p.then(function () { delete inflight[k]; }, function () { delete inflight[k]; });
     return p;
   }
   function cleanCell(td) {  // bỏ link / script phòng xa, giữ div / span / br của Google
@@ -278,7 +310,10 @@ main{padding:10px;overflow-x:auto}
     });
     return td.innerHTML;
   }
-  function parseSheet(page) {  // HTML htmlview 1 tab -> {css, cols, rows} cắt cột A–M, đến dòng sau "Tổng"
+  // HTML htmlview 1 tab -> {css, cols, rows}. Sổ xanh: cột A–M, đến dòng sau "Tổng".
+  // Sổ khác: cả vùng có chữ (Google đã cắt sẵn vùng dùng; bỏ thêm dòng / cột trống ở cuối).
+  function parseSheet(page, conf) {
+    var MAX_COLS = conf.cols || 999;
     var css = [], re = /\.ritz \.waffle \.(s\d+)\{([^}]*)\}/g, m;
     // Nét kẻ nhân --bz (= 1 / mức thu nhỏ, đặt trong fit): thu bảng 37% trên điện thoại thì nét 1px còn ~0,4px
     // và Safari iPhone bỏ hẳn không vẽ -> mất kẻ ô. Nhân lại để sau khi thu vẫn đủ 1px.
@@ -292,9 +327,9 @@ main{padding:10px;overflow-x:auto}
       var w = /width:\s*(\d+)px/.exec(th.getAttribute('style') || '');
       if (w && cols.length < MAX_COLS) cols.push(+w[1]);
     });
-    if (cols.length === MAX_COLS) cols[MAX_COLS - 1] = Math.max(cols[MAX_COLS - 1], 120);  // chữ "Lệch" tràn sang cột N
+    if (conf.rong && cols.length === MAX_COLS) cols[MAX_COLS - 1] = Math.max(cols[MAX_COLS - 1], conf.rong);  // chữ "Lệch" tràn sang cột N
     var rows = [], busy = {}, last = null, trs = table.querySelectorAll('tbody > tr');
-    for (var r = 0; r < trs.length; r++) {
+    for (var r = 0; r < trs.length && r < MAX_ROWS; r++) {
       var c = 0, out = [];
       trs[r].querySelectorAll(':scope > td').forEach(function (td) {
         while (busy[r + ':' + c]) c++;
@@ -308,12 +343,20 @@ main{padding:10px;overflow-x:auto}
         c += cs;
       });
       rows.push(out);
+      if (!conf.tong) continue;
       if (last === null && out.length && out[0].t.toLowerCase().indexOf('tổng') === 0) last = r + 1;
       if (last !== null && r >= last) break;
     }
-    if (last === null) {  // không thấy dòng "Tổng": lấy tới dòng cuối còn chữ trong 45 dòng đầu
-      rows = rows.slice(0, 45);
+    if (last === null) {  // không thấy dòng "Tổng" (sổ xanh: trong 45 dòng đầu): lấy tới dòng cuối còn chữ
+      if (conf.tong) rows = rows.slice(0, 45);
       while (rows.length && !rows[rows.length - 1].some(function (x) { return x.t; })) rows.pop();
+    }
+    if (!conf.cols) {  // bỏ cột trống bên phải vùng có chữ
+      var used = 0;
+      rows.forEach(function (row) { row.forEach(function (x) { if (x.t) used = Math.max(used, x.c + x.cs); }); });
+      cols = cols.slice(0, used);
+      rows = rows.map(function (row) { return row.filter(function (x) { return x.c < used; })
+        .map(function (x) { x.cs = Math.min(x.cs, used - x.c); return x; }); });
     }
     rows.forEach(function (row, i) { row.forEach(function (x) { x.rs = Math.min(x.rs, rows.length - i); }); });
     return {css: css.join('\n'), cols: cols, rows: rows};
@@ -331,8 +374,8 @@ main{padding:10px;overflow-x:auto}
     fillDates({ngay: iso, dates: dates});
     if (d.sig !== sig) { render(d); sig = d.sig; }
     $('sx').classList.remove('cho');
-    document.title = 'Sổ xanh ' + label(iso);
-    var u = new URL(location.href); u.searchParams.set('ngay', dmy(iso));
+    document.title = bk.conf.ten + ' ' + label(iso);
+    var u = new URL(location.href); u.searchParams.set('so', bk.key); u.searchParams.set('ngay', dmy(iso));
     history.replaceState(null, '', u);
   }
   function prefetch(t, dates, iso) {  // tải sẵn ngày trước / sau -> bấm ‹ › hiện ngay
@@ -340,31 +383,33 @@ main{padding:10px;overflow-x:auto}
     [i - 1, i + 1].forEach(function (k, n) {
       var day = dates[k], gid = day && t[day];
       if (!gid) return;
-      if (khoa[day]) { if (!snap[day]) getSnap(day).catch(function () {}); }
-      else if (!cache[gid]) setTimeout(function () { fetchSheet(gid).catch(function () {}); }, 300 + n * 400);
+      if (bk.khoa[day]) { if (!snap[PRE + day]) getSnap(day).catch(function () {}); }
+      else if (!cache[PRE + gid]) setTimeout(function () { if (t === bk.tabs) fetchSheet(gid).catch(function () {}); }, 300 + n * 400);
     });
   }
 
   function setSt(txt, err) { $('st').className = 'st' + (err ? ' err' : '') + (/^🔒/.test(txt) ? ' lock' : ''); $('st-t').textContent = txt; }
   function checkLocked(iso, gid, dates) {  // tab khóa: đối chiếu bản lưu với Google 1 lần, ở chế độ nền
-    if (checked[gid]) return;
-    checked[gid] = 1;
+    var k = PRE + gid, b = bk;
+    if (checked[k]) return;
+    checked[k] = 1;
     fetchSheet(gid).then(function (d) {
-      if (cur !== iso) return;
+      if (cur !== iso || b !== bk) return;
       if (d.sig !== sig) display(d, iso, dates);
       setSt('🔒 Sổ đã khóa · đã đối chiếu Google lúc ' + d.luc);
-    }).catch(function () { checked[gid] = 0; });
+    }).catch(function () { checked[k] = 0; });
   }
 
   function load(iso, isPoll) {
     if (loading && isPoll) return;
     var my = ++reqId;
     loading = true; clearTimeout(timer);
-    idxP.then(loadTabs).then(function (t) {
+    bk.idxP.then(function () { if (my !== reqId) throw 0; return loadTabs(iso); }).then(function (t) {
+      if (my !== reqId) throw 0;  // đã bấm ngày / sổ khác trong lúc chờ danh sách
       var dates = sortedDates(t);
       iso = pick(t, dates, iso);
       cur = iso;
-      var locked = !!khoa[iso], c = locked ? snap[iso] : cache[t[iso]];
+      var locked = !!bk.khoa[iso], c = locked ? snap[PRE + iso] : cache[PRE + t[iso]];
       if (iso !== shown) {  // phản hồi ngay khi bấm: đổi nhãn ngày, có bản đã đọc thì hiện luôn
         if (c) { display(c, iso, dates); setSt(locked ? '🔒 Sổ đã khóa · bản lưu' : 'Đang cập nhật…'); }
         else {
@@ -383,7 +428,7 @@ main{padding:10px;overflow-x:auto}
       if (my !== reqId) return;  // trong lúc chờ đã bấm sang ngày khác
       display(r[0], r[1], r[2]);
       if (r[4]) {
-        if (!checked[r[3][r[1]]]) setSt('🔒 Sổ đã khóa · bản lưu' + (r[0].luu ? ' ' + r[0].luu : ''));
+        if (!checked[PRE + r[3][r[1]]]) setSt('🔒 Sổ đã khóa · bản lưu' + (r[0].luu ? ' ' + r[0].luu : ''));
         checkLocked(r[1], r[3][r[1]], r[2]);
       } else setSt('Trực tiếp · cập nhật lúc ' + r[0].luc);
       prefetch(r[3], r[2], r[1]);
@@ -396,7 +441,7 @@ main{padding:10px;overflow-x:auto}
       if (my !== reqId) return;
       loading = false;
       // tab khóa không đổi -> không hỏi lại 15 giây/lần
-      if (!document.hidden && !khoa[cur]) timer = setTimeout(function () { load(cur, true); }, POLL);
+      if (!document.hidden && !bk.khoa[cur]) timer = setTimeout(function () { load(cur, true); }, POLL);
     });
   }
 
@@ -421,7 +466,31 @@ main{padding:10px;overflow-x:auto}
   document.addEventListener('visibilitychange', function () {
     clearTimeout(timer); if (!document.hidden) load(cur, true);
   });
-  var start = new URLSearchParams(location.search).get('ngay');
+  function renderBooks() {
+    $('so-btn').textContent = bk.conf.icon + ' ' + bk.conf.ten;
+    $('so-list').innerHTML = BOOKS.map(function (b) {
+      return '<button type="button" role="menuitem" data-so="' + b.key + '"' + (b.key === bk.key ? ' class="sel"' : '') + '>' +
+             b.icon + ' ' + esc(b.ten) + '</button>'; }).join('');
+  }
+  function openBooks(open) {
+    $('so-list').hidden = !open; $('so-btn').setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+  $('so-btn').onclick = function (e) { e.stopPropagation(); openCal(false); openBooks($('so-list').hidden); };
+  $('so-list').onclick = function (e) {
+    e.stopPropagation();
+    var t = e.target.closest('button'); if (!t) return;
+    openBooks(false);
+    if (t.dataset.so === bk.key) return;
+    try { localStorage.setItem('sx-so', t.dataset.so); } catch (er) {}
+    useBook(t.dataset.so); renderBooks();
+    shown = null; sig = null; lastCells = null;           // vẽ lại cả bảng, không viền cam
+    $('sx').hidden = true; $('msg').hidden = false; $('msg').textContent = 'Đang tải ' + bk.conf.ten + '…';
+    load(cur);                                            // giữ ngày đang xem (sổ không có ngày đó -> ngày gần nhất)
+  };
+  document.addEventListener('click', function () { if (!$('so-list').hidden) openBooks(false); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') openBooks(false); });
+  var qs = new URLSearchParams(location.search), start = qs.get('ngay');
+  useBook(qs.get('so') || localStorage.getItem('sx-so') || 'xanh'); renderBooks();
   var m = start && start.match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/);
   load(m ? m[3] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2) : null);
 })();

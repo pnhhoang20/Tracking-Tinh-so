@@ -4,13 +4,19 @@ Trang chỉ-xem Google Sheet "SỔ XANH LỚN" (id `19cC39PYQsuVAe0XcCG_kTBjriXq
 (cùng chủ với repo `pnhhoang20/XOsoAI` – website kết quả xổ số; Sổ xanh tách ra từ đó 19/12/2026).
 Người dùng giao tiếp tiếng Việt; chú thích trong mã viết tiếng Việt. Chỉ thư viện chuẩn Python.
 
+**5 sổ (30/12/2026)**: `BOOKS` khai báo ở cả `index.html` và `tools/luu_tab_khoa.py` (phải giống nhau): `xanh`, `nho`, `tinh`,
+`ck`, `tong`. Menu `#so-btn` / `#so-list`, tham số `?so=`, nhớ trong localStorage `sx-so`; đổi sổ giữ ngày đang xem. Mỗi sổ có
+trạng thái riêng `books[key]` (`bk` = sổ đang xem); `cache` / `snap` / `checked` có tiền tố `PRE` ("nho:"). Sổ xanh cắt `cols: 13`,
+`tong: true`; 4 sổ còn lại lấy cả vùng có chữ, bỏ dòng / cột trống cuối. Tab không phải ngày (Dashboard, Template) không hiện.
+`loadTabs(iso)`: danh sách ngày đã nhớ mà thiếu ngày cần xem thì chờ danh sách mới từ Google (không mở nhầm ngày cũ).
+
 | Tệp | Vai trò |
 |---|---|
 | `index.html` | Toàn bộ website (HTML + CSS + JS thuần), chạy tĩnh trên GitHub Pages. Trình duyệt đọc thẳng Google (Google trả CORS cho bản htmlview công khai): danh sách tab từ `/htmlview` (`items.push({name, gid})`, giữ 5 phút), từng tab từ `/htmlview/sheet?headers=false&gid=`. `parseSheet` lấy CSS `.ritz .waffle .sN` → `.sx .sN`, dò ô gộp (colspan/rowspan) để cắt cột A–M (`MAX_COLS`), dừng ở dòng sau "Tổng" |
 | `server.py` | Không bắt buộc: máy chủ cổng 5600 phục vụ `index.html` chỉ cho localhost hoặc `?key=SO_XANH_KEY` (còn lại 404), no-store + noindex, nhật ký che `key=`. Đọc `cau-hinh.txt` |
 | `cau-hinh-mau.txt` | Mẫu cấu hình (SO_XANH_KEY, PORT, LISTEN). `cau-hinh.txt` không đưa lên git |
-| `data/` | Bản lưu tab ĐÃ KHÓA: `YYYY-MM-DD.json` ({css, cols, rows, gid, luu}; ô gọn: bỏ cs/rs = 1, cls rỗng, html khi chỉ là chữ) + `index.json` ({tabs: ngày→gid, khoa: [ngày]}) |
-| `tools/luu_tab_khoa.py` | Dựng `data/`: danh sách tab + khóa qua Sheets API (`GOOGLE_API_KEY`) hoặc `--meta file.json`; khóa = protectedRange cả trang (kể cả warningOnly); lưu tab mới khóa, xóa tab đã mở khóa, đối chiếu xoay vòng ~1 lần/ngày/tab (48 nhóm theo khung 30 phút); chỉ ghi file khi số liệu đổi. `parse_sheet` phải giống `parseSheet` (JS) |
+| `data/<sổ>/` | Bản lưu tab ĐÃ KHÓA: `YYYY-MM-DD.json` ({css, cols, rows, gid, luu}; ô gọn: bỏ cs/rs = 1, cls rỗng, html khi chỉ là chữ) + `index.json` ({tabs: ngày→gid, khoa: [ngày]}) |
+| `tools/luu_tab_khoa.py` | Dựng `data/`: danh sách tab + khóa qua Sheets API (`GOOGLE_API_KEY`) hoặc `--meta sổ=file.json`; `--so` chọn sổ; khóa = protectedRange cả trang (kể cả warningOnly); lưu tab mới khóa, xóa tab đã mở khóa, đối chiếu xoay vòng ~1 lần/ngày/tab (48 nhóm theo khung 30 phút); chỉ ghi file khi số liệu đổi. `parse_sheet` phải giống `parseSheet` (JS) |
 | `.github/workflows/luu-tab-khoa.yml` | Chạy công cụ trên 30 phút/lần (phút 7, 37) + chạy tay; commit `data/` nếu đổi. Thiếu secret GOOGLE_API_KEY → cảnh báo, bỏ qua |
 | `.nojekyll` | GitHub Pages phục vụ nguyên file, không qua Jekyll |
 
@@ -32,8 +38,8 @@ Người dùng giao tiếp tiếng Việt; chú thích trong mã viết tiếng 
   mỗi tab chỉ dùng ~51 dòng. Đọc 1 tab: lượt nhanh ~0,3 giây, lượt chậm 2–15 giây (thường cả mấy lượt cùng chậm khi tab chưa được
   Google nạp). `getText` gửi thêm yêu cầu song song sau `HEDGE_MS` = 1 giây (tối đa 3, tham số `r=` để khác URL), lấy cái về trước.
   Cách trị tận gốc: thu nhỏ file (xóa dòng trống dưới mỗi tab / chuyển tab cũ sang file lưu trữ) – chưa làm, cần người dùng đồng ý.
-- Tab khóa trong trang (19/12): `idxP` đọc `data/index.json` trước (cũng làm danh sách tab dự phòng), `khoa[ngày]` -> `getSnap`
-  (data/ngày.json, `norm` đủ khóa) hiện ngay, `checkLocked` đối chiếu Google 1 lần/phiên ở chế độ nền, không hỏi lại 15 giây/lần.
+- Tab khóa trong trang (19/12): `bk.idxP` đọc `data/<sổ>/index.json` trước (cũng làm danh sách tab dự phòng), `khoa[ngày]` -> `getSnap`
+  (data/<sổ>/ngày.json, `norm` đủ khóa) hiện ngay, `checkLocked` đối chiếu Google 1 lần/phiên ở chế độ nền, không hỏi lại 15 giây/lần.
   `sigOf` so chữ + vị trí + kiểu ô (bản lưu và bản đọc trực tiếp viết HTML khác nhau vẫn khớp). Lần đầu dựng 376 tab: chạy tay với
   `--meta` lấy từ Sheets (MCP) – file meta có email người sửa, không đưa lên git.
 - Cột M nới 120px (chữ "T" / "Lệch" trên Google tràn sang cột N trống).
