@@ -88,6 +88,8 @@ body[data-view=e] #msg,body[data-view=tuan] #msg{display:none}
 #tl .hm td{border:0;text-align:center;padding:7px 1px;border-radius:4px;font-size:14px;min-width:34px}
 #tl .hm td:first-child{text-align:left;font-weight:bold;white-space:normal;padding-right:4px}
 #tl .hm td.w{border:1px solid #ccd3d8;font-weight:bold}
+#anh{position:fixed;inset:0;z-index:99;background:rgba(0,0,0,.75);overflow:auto;text-align:center;padding:12px}#anh img{width:100%;max-width:640px;border-radius:8px}
+#anh .nut{position:sticky;top:0;display:flex;gap:8px;justify-content:center;margin-bottom:10px}#anh .nut>*{font:700 16px sans-serif;padding:12px 16px;border:0;border-radius:8px;background:#fff;color:#14613a;text-decoration:none}#anh [hidden]{display:none}
 @media (max-width:600px){#tl .hm td{font-size:12.5px;min-width:0}#tl .hm th{font-size:12px}#tl .hm td:first-child{font-size:12.5px}#tl table{font-size:14px}#tl section{padding:8px}#tabs button{padding:0 4px}}
 @media print{header{display:none}body{background:#fff}main{padding:0}.wrap{box-shadow:none}}
 </style>
@@ -582,6 +584,7 @@ body[data-view=e] #msg,body[data-view=tuan] #msg{display:none}
     var h = '<section><h2>Cả sổ · ' + label(iso) + '</h2>';
     if (!k.e) return h + '<p>Sổ ngày này <b>chưa ghi vé ế</b>.</p><button data-lui="1">‹ Xem ngày trước</button></section>';
     if (!bk.khoa[iso]) h += '<p>⏳ Sổ chưa khóa, vé ế có thể còn nhập thêm.</p>';
+    h += '<button data-anh="1">📷 Ảnh báo cáo</button>';
     h += '<table><tr><th>Đài</th><th>Nhận công ty</th><th>Ế</th><th>Tỉ lệ</th><th>Mức</th><th>So tuần trước</th></tr>';
     k.dai.forEach(function (x) {
       var c = cu && cu.dai.filter(function (y) { return y.ma === x.ma; })[0], vu = Math.max(0, x.e - x.nhan * (x.muc || 0));
@@ -609,6 +612,96 @@ body[data-view=e] #msg,body[data-view=tuan] #msg{display:none}
       }).join('<br>') + (o.gop && k.coMuc ? '<br>Tính trên tổng: được trả ' + fm(o.duoc) + ', trả ế ' + fm(o.e) + ' → <b>vượt ' + fm(o.vuot) + '</b>' : '') + '</td></tr>';
     });
     return h + '</table><p>Số trong bảng giữ đơn vị như trong sổ (nghìn đồng mệnh giá).</p></section>';
+  }
+  // ===== Ảnh báo cáo 1 ngày (Sổ xanh): vẽ PNG rộng 1080 để gửi Zalo =====
+  function veAnh(k, iso, khoa) {
+    var W = 296 + k.dai.length * 290 + (k.coMuc ? 118 : 0), L = 48, R = W - 48, cv = document.createElement('canvas'), x = cv.getContext('2d');
+    var F = 'Roboto,"Helvetica Neue",Arial,"Segoe UI",sans-serif', DEN = '#17211b', XAM = '#5d6b63', DO = '#b3261e', XANH = '#14613a', KE = '#dfe6e1';
+    var coE = k.nguoi.filter(function (o) { return o.e; }), ko = k.nguoi.filter(function (o) { return !o.e; });
+    coE.sort(function (a, b) { return k.coMuc && b.vuot - a.vuot || b.e - a.e; });
+    var nVuot = coE.filter(function (o) { return o.vuot >= 0.5; }).length, n = k.dai.length;
+    function chu(t, px, y, co, mau, dam, can) { x.font = (dam ? '700 ' : '400 ') + co + 'px ' + F; x.fillStyle = mau || DEN; x.textAlign = can || 'left'; x.textBaseline = 'middle'; x.fillText(t, px, y); }
+    function o(px, y, w, h, mau, bo) { x.fillStyle = mau; x.beginPath(); if (x.roundRect) x.roundRect(px, y, w, h, bo || 0); else x.rect(px, y, w, h); x.fill(); }
+    function ngat(t, co, rong) {  // ngắt dòng theo dấu phẩy
+      x.font = '400 ' + co + 'px ' + F; var ds = [], d = '';
+      t.split(', ').forEach(function (w) { var m = d ? d + ', ' + w : w; if (d && x.measureText(m).width > rong) { ds.push(d + ','); d = w; } else d = m; });
+      return d ? ds.concat(d) : ds;
+    }
+    var dsKo = ngat(ko.map(function (a) { return a.ten; }).join(', '), 26, R - L), coGop = coE.some(function (a) { return a.gop; });
+    var ghi = ['Số vé tính bằng nghìn đồng mệnh giá. Tỉ lệ đài và cả sổ = vé ế ÷ vé nhận từ công ty.'];
+    ghi.push('Từng người: tỉ lệ ế = vé ế ÷ vé giao (gồm giao thêm).');
+    if (k.coMuc) ghi.push('Mức ế được trả: ' + k.dai.map(function (d) { return daiTen(d.ma) + ' ' + d.muc * 100 + '%'; }).join(', ') + '.', 'Vượt mức của từng người tính riêng từng đài, không bù qua lại.');
+    if (coGop) ghi.push('“gộp”: sổ ghi vé giao không đủ từng đài nên tính tổng vé ế ÷ tổng vé giao.');
+    var RD = 74, RN = 58, yNg = 260 + (n + 1) * RD + 66;
+    var H = yNg + 162 + coE.length * RN + 40 + (ko.length ? 50 + dsKo.length * 38 + 26 : 0) + ghi.length * 34 + 10;
+    cv.width = W; cv.height = H; o(0, 0, W, H, '#ffffff');
+    // đầu trang
+    o(0, 0, W, 168, XANH);
+    chu('BÁO CÁO VÉ Ế', L, 62, 50, '#ffffff', 1); chu(label(iso), L, 122, 34, '#d5ecdf');
+    chu('Đại lý vé số Hữu', R, 62, 30, '#ffffff', 1, 'right');
+    chu(khoa ? 'Sổ đã khóa' : 'Sổ chưa khóa, số tạm tính', R, 122, 26, khoa ? '#d5ecdf' : '#ffe08a', 0, 'right');
+    // bảng tổng: mỗi đài 1 dòng, cuối là cả sổ
+    var hs = k.dai.map(function (d) { return {t: daiTen(d.ma), nhan: d.nhan, e: d.e, vu: k.coMuc ? Math.max(0, d.e - d.nhan * d.muc) : 0}; });
+    hs.push({t: 'Tổng', nhan: k.nhan, e: k.e, vu: hs.reduce(function (a, z) { return a + z.vu; }, 0), tong: 1});
+    var P = function (f) { return L + (R - L) * f; }, cN = P(k.coMuc ? 0.46 : 0.52), cE = P(k.coMuc ? 0.65 : 0.76), cT = k.coMuc ? P(0.82) : R - 16, cV = R - 16;
+    o(L, 200, R - L, 60, '#e6efe9', 8);
+    chu('Đài', L + 16, 231, 26, XAM, 1); chu('Vé nhận', cN, 231, 26, XAM, 1, 'right'); chu('Vé ế', cE, 231, 26, XAM, 1, 'right'); chu('Tỉ lệ ế', cT, 231, 26, XAM, 1, 'right');
+    if (k.coMuc) chu('Vượt', cV, 231, 26, XAM, 1, 'right');
+    hs.forEach(function (d, i) {
+      var y = 260 + i * RD, m = y + RD / 2, vu = d.vu >= 0.5, b = d.tong ? 1 : 0, mt = vu ? DO : DEN;
+      if (b) o(L, y, R - L, RD, vu ? '#fdeeec' : '#f2f6f3', 8); else if (i) o(L, y, R - L, 1, KE);
+      chu(d.t, L + 16, m, 32, DEN, 1); chu(fm(d.nhan), cN, m, 32, DEN, b, 'right'); chu(fm(d.e), cE, m, 32, DEN, b, 'right');
+      chu(pc(d.e, d.nhan), cT, m, b ? 42 : 36, mt, 1, 'right');
+      if (k.coMuc) chu(vu ? fm(d.vu) : '✓', cV, m, 32, vu ? DO : XANH, b, 'right');
+    });
+    // từng người
+    chu('Từng người trả ế', L, yNg, 34, DEN, 1);
+    if (k.coMuc) chu(nVuot + '/' + coE.length + ' người vượt mức', R, yNg, 28, nVuot ? DO : XANH, 1, 'right');
+    // 3 nhóm cột như trong sổ: Vé giao | Vé ế | Tỉ lệ ế, mỗi nhóm đủ các đài
+    var xV = R - 12, wT = 92, wE = 94, wG = 104, y0 = yNg + 38;
+    var xR = k.coMuc ? xV - 118 : xV, xE = xR - n * wT - 14, xG = xE - n * wE - 14, yH = y0 + 92, yC = yH + coE.length * RN;
+    o(L, y0, R - L, 92, '#e6efe9', 8);
+    [[xG, wG, 'VÉ GIAO', '#f6f9f7'], [xE, wE, 'VÉ Ế', '#fbf5e9'], [xR, wT, 'TỈ LỆ Ế', '#f6f9f7']].forEach(function (g) {
+      var a = g[0] - n * g[1] - 1; o(a, yH, n * g[1] + 13, yC - yH, g[3]); o(a, y0 + 8, 2, yC - y0 - 8, '#c3d1c8');
+      chu(g[2], a + (n * g[1] + 13) / 2, y0 + 26, 24, DEN, 1, 'center');
+      k.dai.forEach(function (d, i) { chu(d.ma, g[0] - (n - 1 - i) * g[1], y0 + 66, 23, XAM, 1, 'right'); });
+    });
+    if (k.coMuc) o(xR + 12, y0 + 8, 2, yC - y0 - 8, '#c3d1c8');
+    chu('Tên', L + 12, y0 + 66, 23, XAM, 1); if (k.coMuc) chu('Vượt', xV, y0 + 66, 23, XAM, 1, 'right');
+    coE.forEach(function (a, i) {
+      var y = yH + i * RN, m = y + RN / 2, vu = k.coMuc && a.vuot >= 0.5; if (i) o(L, y, R - L, 1, KE);
+      var co = 27, rong = xG - n * wG - L - 18; x.font = '700 27px ' + F; while (x.measureText(a.ten).width > rong && co > 18) { co--; x.font = '700 ' + co + 'px ' + F; }
+      chu(a.ten, L + 12, m, co, DEN, 1);
+      k.dai.forEach(function (d, j) {
+        var c = a.ct.filter(function (z) { return z.ma === d.ma; })[0] || {g: 0, e: 0}, q = n - 1 - j, NH = '#a9b4ad';
+        chu(c.g ? fm(c.g) : '–', xG - q * wG, m, 25, c.g ? DEN : NH, 0, 'right');
+        chu(c.e ? fm(c.e) : '–', xE - q * wE, m, 25, c.e ? DEN : NH, 0, 'right');
+        if (!a.gop) chu(c.e ? pc(c.e, c.g) : '–', xR - q * wT, m, 25, !c.e ? NH : k.coMuc && c.vuot >= 0.5 ? DO : DEN, 0, 'right');
+      });
+      if (a.gop) chu('gộp: ' + pc(a.e, a.g), xR + 6 - n * wT / 2, m, 25, vu ? DO : DEN, 1, 'center');
+      if (k.coMuc) chu(vu ? fm(a.vuot) : '✓', xV, m, 26, vu ? DO : XANH, 1, 'right');
+    });
+    var y = yC; o(L, y, R - L, 2, KE); y += 42;
+    if (ko.length) { chu('Không trả ế (' + ko.length + ' người)', L, y, 28, XANH, 1); y += 42; dsKo.forEach(function (d) { chu(d, L, y, 26, DEN); y += 38; }); y += 20; }
+    ghi.forEach(function (d) { chu(d, L, y, 22, XAM); y += 34; });
+    return cv;
+  }
+  function moAnh(iso) {
+    docNgay(iso).then(function (k) {
+      if (!k || k.loi || !k.e) return;
+      veAnh(k, iso, bk.khoa[iso]).toBlob(function (b) {
+        var ten = 'bao-cao-ve-e-' + iso.split('-').reverse().join('-') + '.png', url = URL.createObjectURL(b), f = new File([b], ten, {type: 'image/png'});
+        var d = document.createElement('div'); d.id = 'anh';
+        d.innerHTML = '<div class="nut"><button data-a="gui">Gửi ảnh</button><a download="' + ten + '" href="' + url + '">Tải về</a><button data-a="dong">✕ Đóng</button></div><img alt="Báo cáo vé ế" src="' + url + '">';
+        d.querySelector('[data-a=gui]').hidden = !(navigator.canShare && navigator.canShare({files: [f]}));
+        d.onclick = function (e) {
+          var a = e.target.dataset.a;
+          if (a === 'gui') navigator.share({files: [f]}).catch(function () {});
+          if (a === 'dong' || e.target === d) { d.remove(); URL.revokeObjectURL(url); }
+        };
+        document.body.appendChild(d);
+      }, 'image/png');
+    });
   }
   function thuNgan(iso) { var w = new Date(iso + 'T00:00:00Z').getUTCDay(); return w ? 'T' + (w + 1) : 'CN'; }
   function htmlTuan(D7, iso) {  // D7: {ngày: phân tích} của 14 ngày
@@ -664,6 +757,7 @@ body[data-view=e] #msg,body[data-view=tuan] #msg{display:none}
   };
   $('tl').onclick = function (e) {
     if (e.target.closest('[data-lui]')) { $('prev').click(); return; }
+    if (e.target.closest('[data-anh]')) { moAnh(shown); return; }
     var t = e.target.closest('[data-ng]'); if (!t) return;
     mo[t.dataset.ng] = !mo[t.dataset.ng]; veTiLe();
   };

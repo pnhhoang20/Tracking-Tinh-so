@@ -15,7 +15,10 @@ trạng thái riêng `books[key]` (`bk` = sổ đang xem); `cache` / `snap` / `c
 Mức theo thông báo 11/12/2026 (`MUC_E`): Thành phố Thứ 7 2%, An Giang 0, còn lại 1%; ngày trước đó chỉ hiện tỉ lệ. Người dùng muốn: tính vượt
 **riêng từng đài, không bù qua lại**; ai có đài trả ế mà sổ không ghi giao (Cửu ghi hết vào cột Thành phố) thì tính trên tổng + dấu ⚠.
 Màu theo số lần vượt mức, xếp theo lượng vượt. So với **cùng thứ tuần trước** (mỗi thứ đài khác nhau). Trước 11/2026 sổ chỉ ghi ế ngày Thứ Bảy.
-Đơn vị trong sổ: nghìn đồng mệnh giá. `TEN` gộp tên viết nhiều kiểu.
+Đơn vị trong sổ: nghìn đồng mệnh giá. `TEN` gộp tên viết nhiều kiểu; **NGỌC và NGỌC H là 2 người khác nhau** (sổ cũ hay ghi lẫn, không tự đoán).
+
+**Ảnh báo cáo** (`veAnh` vẽ canvas, `moAnh` mở khung xem / gửi / tải): bảng tổng Đài | Vé nhận | Vé ế | Tỉ lệ ế | Vượt + dòng Tổng; bảng từng người
+3 nhóm cột Vé giao | Vé ế | Tỉ lệ ế (đủ các đài) + Vượt. Người dùng đã chọn: không cột Chung (chỉ người ghi giao gộp hiện "gộp: x%"), không so tuần trước.
 
 | Tệp | Vai trò |
 |---|---|
