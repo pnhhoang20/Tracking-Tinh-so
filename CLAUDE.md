@@ -14,6 +14,7 @@ trạng thái riêng `books[key]` (`bk` = sổ đang xem); `cache` / `snap` / `c
 (gọi từ `display`). `phanTich` đọc bảng: nhận công ty từng đài = bảng trên cùng (số sau dấu "="), cột VÉ GIAO + G.THÊM và VÉ Ế thứ k = đài thứ k.
 Mức theo thông báo 11/12/2026 (`MUC_E`): Thành phố Thứ 7 2%, An Giang 0, còn lại 1%; ngày trước đó chỉ hiện tỉ lệ. Người dùng muốn: tính vượt
 **riêng từng đài, không bù qua lại**; ai có đài trả ế mà sổ không ghi giao (Cửu ghi hết vào cột Thành phố) thì tính trên tổng + dấu ⚠.
+Vé ế từng đài = **cộng từng người**, không lấy dòng Tổng (công thức dòng Tổng nhiều ngày bỏ sót dòng 25–26).
 Màu theo số lần vượt mức, xếp theo lượng vượt. So với **cùng thứ tuần trước** (mỗi thứ đài khác nhau). Trước 11/2026 sổ chỉ ghi ế ngày Thứ Bảy.
 Đơn vị trong sổ: nghìn đồng mệnh giá. `TEN` gộp tên viết nhiều kiểu; **NGỌC và NGỌC H là 2 người khác nhau** (sổ cũ hay ghi lẫn, không tự đoán).
 

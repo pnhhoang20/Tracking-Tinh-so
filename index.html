@@ -540,8 +540,9 @@ body[data-view=e] #msg,body[data-view=tuan] #msg{display:none}
     });
     var kq = {dai: dai, nguoi: [], nhan: 0, e: 0, coMuc: MUC_E.some(function (x) { return iso >= x.tu; })};
     dai.forEach(function (x, k) {
-      x.e = tong && tong[k] ? tong[k][1] : 0;
-      if (!x.e) thu.forEach(function (t) { x.e += ng[t][k] ? ng[t][k][1] : 0; });
+      // cộng từng người: dòng Tổng trong sổ có ngày bỏ sót dòng 25-26 (Đồng, Thức); chỉ dùng dòng Tổng khi không ai có số
+      thu.forEach(function (t) { x.e += ng[t][k] ? ng[t][k][1] : 0; });
+      if (!x.e && tong && tong[k]) x.e = tong[k][1];
       kq.nhan += x.nhan; kq.e += x.e;
     });
     kq.duoc = dai.reduce(function (a, x) { return a + x.nhan * (x.muc || 0); }, 0);
